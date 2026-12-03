@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>光之蛋糕 · Light Cake</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #04050a; overflow: hidden; }
+  canvas { display: block; }
+  .hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 3;
+    font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .logo { position: absolute; left: 4.6vw; top: 5.6vh; }
+  .logo .en {
+    font-size: 9px; letter-spacing: .46em; text-indent: .46em;
+    color: rgba(200,214,240,.46); text-transform: uppercase;
+  }
+  .logo .cn {
+    margin-top: 13px; font-size: 22px; font-weight: 300; letter-spacing: .34em; text-indent: .34em;
+    color: rgba(255,247,235,.92);
+  }
+  .logo .cn::after {
+    content: ""; display: block; width: 46px; height: 1px; margin-top: 14px;
+    background: linear-gradient(90deg, rgba(255,205,140,.9), rgba(255,205,140,0));
+  }
+  .tip { position: absolute; left: 4.6vw; bottom: 10.4vh; font-size: 10px; letter-spacing: .18em; color: rgba(190,202,225,.34); }
+  .tag { position: absolute; right: 4.6vw; top: 5.8vh; text-align: right; font-size: 9px; letter-spacing: .4em; color: rgba(190,202,225,.30); line-height: 2.1; }
+
+  /* ===== 底部工具栏 ===== */
+  .toolbar {
+    position: fixed; left: 0; right: 0; bottom: 2.6vh; z-index: 6;
+    display: flex; flex-direction: column; align-items: center; gap: 9px;
+    pointer-events: none;
+  }
+  .tbrow {
+    display: flex; align-items: center; gap: 2px;
+    padding: 5px; border-radius: 999px;
+    background: rgba(255,255,255,0.09);
+    border: 1px solid rgba(255,255,255,0.18);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 12px 44px rgba(0,0,0,0.5);
+    pointer-events: auto;
+  }
+  .tb {
+    display: flex; align-items: center; gap: 7px;
+    height: 34px; padding: 0 14px; border-radius: 999px;
+    border: 0; background: transparent; color: rgba(255,255,255,0.92);
+    font: 500 13px/1 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+    letter-spacing: .01em; cursor: pointer; white-space: nowrap;
+    transition: background .18s, color .18s, opacity .18s;
+  }
+  .tb:hover { background: rgba(255,255,255,0.13); }
+  .tb:active { transform: scale(.97); }
+  .tb.icon { width: 34px; padding: 0; justify-content: center; }
+  .tb.on { background: #fff; color: #0b0d12; }
+  .tb.on:hover { background: #fff; }
+  .tb[disabled] { opacity: .38; pointer-events: none; }
+  .sep { width: 1px; height: 18px; background: rgba(255,255,255,0.14); margin: 0 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 9px currentColor; }
+  .seg { display: flex; align-items: center; padding: 2px; border-radius: 999px; background: rgba(255,255,255,0.05); }
+  .seg .tb { height: 30px; padding: 0 11px; }
+  .seg .tb.on { background: #fff; color: #0b0d12; }
+  .seg .tb.mini { width: 24px; padding: 0; justify-content: center; }
+  .seg .tb.mini .dot { width: 10px; height: 10px; }
+  .seg .tb.mini.on .dot { box-shadow: 0 0 10px currentColor, 0 0 0 2px rgba(0,0,0,.25); }
+
+  .menuwrap { position: relative; }
+  .menu {
+    position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%) translateY(4px);
+    width: 224px; padding: 4px; border-radius: 16px;
+    max-height: 62vh; overflow-y: auto;
+    background: rgba(9,11,17,0.96);
+    border: 1px solid rgba(255,255,255,0.16);
+    box-shadow: 0 16px 46px rgba(0,0,0,0.66);
+    opacity: 0; visibility: hidden; transition: opacity .18s, transform .18s, visibility .18s;
+  }
+  .menuwrap:hover .menu, .menuwrap.open .menu { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+  .menu button {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 11px 13px; border: 0; background: none; border-radius: 11px;
+    color: #fff; font: 500 13px/1 -apple-system, "PingFang SC", sans-serif; cursor: pointer;
+    transition: background .15s;
+  }
+  .menu button:hover { background: rgba(255,255,255,0.13); }
+  .menu button.on { background: rgba(255,255,255,0.16); }
+  .menu button.dim { opacity: .42; }
+  .menu .mdot { width: 7px; height: 7px; border-radius: 50%; }
+
+  .rec { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 7; }
+  .rec .badge {
+    position: absolute; top: 4.2vh; right: 4.6vw;
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 14px; border-radius: 999px;
+    background: rgba(20,10,10,.7); border: 1px solid rgba(255,80,80,.35);
+    color: #ff6b6b; font: 600 11px/1 -apple-system, sans-serif; letter-spacing: .14em;
+    backdrop-filter: blur(10px);
+  }
+  .rec .pulse { width: 7px; height: 7px; border-radius: 50%; background: #ff4d4d; animation: rp 1s infinite; }
+  @keyframes rp { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+
+  .restore {
+    position: fixed; bottom: 3.0vh; left: 50%; transform: translateX(-50%);
+    width: 44px; height: 44px; border-radius: 50%; z-index: 6;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; cursor: pointer; backdrop-filter: blur(12px);
+  }
+
+  .hud, .toolbar, .rec { transition: opacity .25s; }
+  body.ui-hidden .hud, body.ui-hidden .toolbar { opacity: 0; pointer-events: none; }
+  body.ui-hidden .restore { display: flex; }
+
+  @media (max-width: 860px) {
+    .seg .tb .lbl { display: none; }
+    .seg .tb { padding: 0 10px; }
+    .tip { display: none; }
+    .tb { padding: 0 10px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hud">
+  <div class="logo"><div class="en">Light Cake</div><div class="cn">光之蛋糕</div></div>
+  <div class="tip">拖动旋转 · 滚轮缩放</div>
+  <div class="tag">CANDLELIGHT<br>3 FLAMES · LIGHT WOVEN</div>
+</div>
+
+
+<div class="toolbar" id="toolbar">
+  <div class="tbrow">
+    <button class="tb icon" id="btnFs" title="全屏">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+    </button>
+    <button class="tb icon" id="btnHide" title="隐藏界面">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+    </button>
+  </div>
+
+  <div class="tbrow">
+    <div class="menuwrap" id="cakeWrap">
+      <button class="tb" id="btnCake" title="切换蛋糕主体：光织 / 上传照片">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffb15e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10l4-2 4 2 4-2 4 2v10"/><path d="M4 15h16"/><circle cx="12" cy="5" r="1.6"/></svg>
+        <span id="cakeLabel">光织</span>
+      </button>
+      <div class="menu" id="cakeMenu">
+        <button data-cake="light"><span class="mdot" style="background:linear-gradient(90deg,#ff8a3c,#ffe2bd);box-shadow:0 0 10px #ffb15e"></span>光织蛋糕 · Light</button>
+        <button data-cake="photo"><span class="mdot" style="background:#ff5c7a;box-shadow:0 0 10px #ff5c7a"></span>照片蛋糕 · Photo</button>
+        <button data-cake="upload"><span class="mdot" style="background:#58d1ff;box-shadow:0 0 10px #58d1ff"></span>上传蛋糕图… · Upload</button>
+        <button data-cake="clear"><span class="mdot" style="background:#9aa4b5;box-shadow:0 0 10px #9aa4b5"></span>清除照片 · Clear</button>
+      </div>
+    </div>
+    <input type="file" id="cakeInput" accept="image/*" style="display:none">
+
+    <span class="sep"></span>
+
+    <div class="seg" id="themeSeg">
+      <button class="tb" data-theme="auto" title="自动轮播配色">
+        <span class="dot" style="background:conic-gradient(#ff2436,#ff8520,#ffd24a,#2aeb52,#0ee0e0,#3d78ff,#9a4dff,#ff2436);color:#9a4dff"></span>
+        <span class="lbl">自动</span>
+      </button>
+      <button class="tb" data-theme="gold" title="暖金">
+        <span class="dot" style="background:#ff9a3c;color:#ff9a3c"></span>
+        <span class="lbl">金</span>
+      </button>
+      <button class="tb mini" data-theme="red" title="赤"><span class="dot" style="background:#ff2436;color:#ff2436"></span></button>
+      <button class="tb mini" data-theme="orange" title="橙"><span class="dot" style="background:#ff8520;color:#ff8520"></span></button>
+      <button class="tb mini" data-theme="green" title="绿"><span class="dot" style="background:#2aeb52;color:#2aeb52"></span></button>
+      <button class="tb mini" data-theme="cyan" title="青"><span class="dot" style="background:#0ee0e0;color:#0ee0e0"></span></button>
+      <button class="tb mini" data-theme="blue" title="蓝"><span class="dot" style="background:#3d78ff;color:#3d78ff"></span></button>
+      <button class="tb mini" data-theme="purple" title="紫"><span class="dot" style="background:#9a4dff;color:#9a4dff"></span></button>
+      <button class="tb" data-theme="ice" title="冰蓝">
+        <span class="dot" style="background:#82b8ff;color:#82b8ff"></span>
+        <span class="lbl">冰蓝</span>
+      </button>
+      <button class="tb" data-theme="aurora" title="青绿极光">
+        <span class="dot" style="background:#3ff0c0;color:#3ff0c0"></span>
+        <span class="lbl">极光</span>
+      </button>
+    </div>
+
+    <span class="sep"></span>
+
+    <div class="menuwrap" id="vidWrap">
+      <button class="tb" id="btnVideo" title="录制视频（自动下载 MP4）">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5b9bff" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="13" height="12" rx="2.5"/><path d="M15 10.5 22 7v10l-7-3.5z" fill="#5b9bff" stroke="none" opacity=".85"/></svg>
+        <span id="videoLabel">Video</span>
+      </button>
+      <div class="menu" id="vidMenu">
+        <button data-rec="rotate"><span class="mdot" style="background:#3b82f6;box-shadow:0 0 10px #3b82f6"></span>360° Rotation</button>
+        <button data-rec="tour"><span class="mdot" style="background:#a855f7;box-shadow:0 0 10px #a855f7"></span>Cinematic Tour</button>
+        <button data-rec="rise"><span class="mdot" style="background:#34d399;box-shadow:0 0 10px #34d399"></span>Low Angle Rise</button>
+        <button data-rec="crane"><span class="mdot" style="background:#f59e0b;box-shadow:0 0 10px #f59e0b"></span>Crane Slide</button>
+        <button data-rec="dive"><span class="mdot" style="background:#06b6d4;box-shadow:0 0 10px #06b6d4"></span>Skyfall Spiral</button>
+        <button data-rec="top"><span class="mdot" style="background:#ec4899;box-shadow:0 0 10px #ec4899"></span>Top-Down Drop</button>
+        <button data-rec="push"><span class="mdot" style="background:#eab308;box-shadow:0 0 10px #eab308"></span>Slow Push In</button>
+        <button data-rec="swing"><span class="mdot" style="background:#ef4444;box-shadow:0 0 10px #ef4444"></span>Quick Swing</button>
+        <button data-rec="climb"><span class="mdot" style="background:#8b5cf6;box-shadow:0 0 10px #8b5cf6"></span>Spiral Climb · Hold</button>
+        <button data-rec="candle"><span class="mdot" style="background:#ff9d3c;box-shadow:0 0 10px #ff9d3c"></span>Candlelight Close-Up</button>
+        <button data-rec="beat"><span class="mdot" style="background:conic-gradient(#ff2436,#ffd24a,#2aeb52,#0ee0e0,#3d78ff,#9a4dff,#ff2436);box-shadow:0 0 10px #ff2436"></span>Beat Sync · Music</button>
+        <button data-rec="allcolors"><span class="mdot" style="background:conic-gradient(#ff2436,#ff8520,#ffd24a,#2aeb52,#0ee0e0,#3d78ff,#9a4dff,#ff2436);box-shadow:0 0 10px #9a4dff"></span>All Colors · 9</button>
+      </div>
+    </div>
+
+    <span class="sep"></span>
+
+    <button class="tb" id="btnMusic" title="上传音乐，按卡点自动运镜（本机分析，不上传）">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#e879f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6.5l10-2v11"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="15.5" r="2.6"/></svg>
+      <span id="musicLabel">Music</span>
+    </button>
+    <button class="tb" id="btnBeat" title="按音乐卡点录制（含音轨，录完自动下载 MP4）" disabled>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff5c5c" stroke-width="2" stroke-linecap="round"><path d="M3 9v6M7 5v14M11 8v8M15 6v12M19 9.5v5"/></svg>
+      <span>Beat</span>
+    </button>
+    <input type="file" id="audioInput" accept="audio/*" style="display:none">
+
+    <span class="sep"></span>
+
+    <button class="tb" id="btnShot" title="导出当前画面 PNG">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#22c96b" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>Image</span>
+    </button>
+  </div>
+</div>
+
+<div class="rec" id="recHud"><div class="badge"><span class="pulse"></span><span id="recText">REC</span></div></div>
+
+<button class="restore" id="btnRestore" title="显示界面">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+</button>
+
+<script type="importmap">
+{ "imports": {
+    "three": "./three.module.js",
+    "postprocessing": "./postprocessing.js"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer, RenderPass, EffectPass, BloomEffect } from 'postprocessing';
+
+/* ================= 基础 ================= */
+const renderer = new THREE.WebGLRenderer({
+  antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x05070c, 0.024);
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 160);
+
+const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new BloomEffect({
+  blendFunction: 1,
+  luminanceThreshold: 0.24,
+  luminanceSmoothing: 0.4,
+  intensity: 2.55,
+  mipmapBlur: true,
+  radius: 0.72,
+});
+composer.addPass(new EffectPass(camera, bloom));
+
+/* ================= 贴图工具 ================= */
+function radialTex(S, stops) {
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  for (const [p, col] of stops) g.addColorStop(p, col);
+  x.fillStyle = g;
+  x.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const GLOW = radialTex(256, [
+  [0.00, 'rgba(255,236,200,0.95)'],
+  [0.22, 'rgba(255,186,110,0.55)'],
+  [0.55, 'rgba(255,138,56,0.18)'],
+  [1.00, 'rgba(255,120,40,0)'],
+]);
+
+/* 火焰：水滴形，底部白热、顶端橙红、外缘柔化 */
+function flameTex() {
+  const S = 192;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d');
+  const cx = S / 2;
+
+  const g = x.createLinearGradient(0, S * 0.92, 0, S * 0.06);
+  g.addColorStop(0.00, 'rgba(255,255,244,1)');
+  g.addColorStop(0.28, 'rgba(255,248,220,1)');
+  g.addColorStop(0.55, 'rgba(255,206,126,0.98)');
+  g.addColorStop(0.80, 'rgba(255,138,48,0.66)');
+  g.addColorStop(1.00, 'rgba(255,88,18,0)');
+  x.fillStyle = g;
+
+  x.beginPath();
+  x.moveTo(cx, S * 0.06);
+  x.bezierCurveTo(cx + S * 0.20, S * 0.30, cx + S * 0.19, S * 0.66, cx, S * 0.90);
+  x.bezierCurveTo(cx - S * 0.19, S * 0.66, cx - S * 0.20, S * 0.30, cx, S * 0.06);
+  x.fill();
+
+  // 边缘柔化，避免方形边界
+  x.globalCompositeOperation = 'destination-in';
+  const m = x.createRadialGradient(cx, S * 0.60, 0, cx, S * 0.60, S * 0.47);
+  m.addColorStop(0.00, 'rgba(0,0,0,1)');
+  m.addColorStop(0.70, 'rgba(0,0,0,0.92)');
+  m.addColorStop(1.00, 'rgba(0,0,0,0)');
+  x.fillStyle = m;
+  x.fillRect(0, 0, S, S);
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const FLAME = flameTex();
+
+const DOT = radialTex(64, [
+  [0.00, 'rgba(255,255,255,1)'],
+  [0.30, 'rgba(255,255,255,0.75)'],
+  [1.00, 'rgba(255,255,255,0)'],
+]);
+
+/* ================= 星野 ================= */
+let starMat;
+(function stars() {
+  const n = 640;
+  const p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = 40 + Math.random() * 30;
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    p[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    p[i * 3 + 1] = r * Math.cos(ph) * 0.8 + 8;
+    p[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  starMat = new THREE.PointsMaterial({
+    map: DOT, size: 0.9, color: 0xc8dcff, transparent: true, opacity: 0.62,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+  });
+  scene.add(new THREE.Points(g, starMat));
+})();
+
+/* ================= 蛋糕本体（三层光织圆盘） ================= */
+const S = 0.88;                      // 整体蛋糕尺寸系数
+const LAYERS = [
+  { r: 2.72 * S, h: 0.60 * S, y: 0.00 },
+  { r: 2.06 * S, h: 0.52 * S, y: 0.60 * S },
+  { r: 1.42 * S, h: 0.46 * S, y: 1.12 * S },
+];
+const TOP_Y = LAYERS[2].y + LAYERS[2].h;
+
+const cake = new THREE.Group();
+scene.add(cake);
+
+const matBody = new THREE.LineBasicMaterial({
+  color: 0xffb15e, transparent: true, opacity: 0.18,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const matTop = new THREE.LineBasicMaterial({
+  color: 0xfff0cf, transparent: true, opacity: 0.16,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+
+const bodyPos = [];
+const ringPos = [];
+const icingPos = [];
+function pushRing(arr, r, y, n) {
+  let px = 0, py = 0, pz = 0;
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * Math.PI * 2;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (i > 0) arr.push(px, py, pz, x, y, z);
+    px = x; py = y; pz = z;
+  }
+}
+
+LAYERS.forEach((L, li) => {
+  // 顶/底轮廓
+  pushRing(bodyPos, L.r, L.y + L.h, 176);
+  pushRing(bodyPos, L.r, L.y + 0.008, 176);
+  pushRing(bodyPos, L.r * 0.982, L.y + L.h - 0.045, 176);
+
+  // 侧面竖向光丝（数量随半径缩放，避免上层过密）
+  const N = Math.round(26 * L.r / 2.72);
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2;
+    const r0 = L.r * (0.982 + 0.016 * Math.sin(i * 1.67));
+    const seg = 12;
+    let lx = 0, ly = 0, lz = 0;
+    for (let k = 0; k <= seg; k++) {
+      const u = k / seg;
+      const rr = r0 + Math.sin(u * Math.PI) * 0.022 + Math.sin(u * 9 + i) * 0.012;
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = L.y + u * L.h;
+      if (k > 0) bodyPos.push(lx, ly, lz, x, y, z);
+      lx = x; ly = y; lz = z;
+    }
+  }
+
+
+  // 奶油波浪裱花边（每层顶沿，两圈错相）
+  for (const [ph, rr, amp] of [[0, 1.000, 0.055], [Math.PI * 0.6, 0.962, 0.032]]) {
+    let px = 0, py = 0, pz = 0;
+    const n = Math.max(150, Math.round(260 * L.r / 2.72));
+    const kf = L.r / 2.72;
+    for (let i = 0; i <= n; i++) {
+      const a = i / n * Math.PI * 2;
+      const wob = Math.sin(a * 13 * kf + ph) * 0.62 + Math.sin(a * 27 * kf + ph * 1.7) * 0.26;
+      const r = L.r * rr + wob * 0.022;
+      const y = L.y + L.h + 0.008 + wob * amp;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (i > 0) icingPos.push(px, py, pz, x, y, z);
+      px = x; py = y; pz = z;
+    }
+  }
+
+  // 垂坠糖霜光丝
+  const drainN = Math.round(20 * L.r / 2.72);
+  for (let i = 0; i < drainN; i++) {
+    const a = (i / drainN) * Math.PI * 2 + Math.random() * 0.18;
+    const r = L.r * (0.985 + Math.random() * 0.018);
+    const len = 0.045 + Math.random() * 0.15;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const y0 = L.y + L.h + 0.004;
+    icingPos.push(x, y0, z, x * 1.003, y0 - len, z * 1.003);
+  }
+});
+
+const icingGeo = new THREE.BufferGeometry();
+icingGeo.setAttribute('position', new THREE.Float32BufferAttribute(icingPos, 3));
+const icingMat = new THREE.LineBasicMaterial({
+  color: 0xfff2d8, transparent: true, opacity: 0.52,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+cake.add(new THREE.LineSegments(icingGeo, icingMat));
+
+const bodyGeo = new THREE.BufferGeometry();
+bodyGeo.setAttribute('position', new THREE.Float32BufferAttribute(bodyPos, 3));
+cake.add(new THREE.LineSegments(bodyGeo, matBody));
+
+
+// 顶面：同心圆 + 径向丝
+const topPos = [];
+for (let i = 1; i <= 7; i++) pushRing(topPos, LAYERS[2].r * 0.24 + (LAYERS[2].r * 0.985 - LAYERS[2].r * 0.24) * (i / 7), TOP_Y, 150);
+for (let i = 0; i < 26; i++) {
+  const a = i / 26 * Math.PI * 2;
+  topPos.push(Math.cos(a) * LAYERS[2].r * 0.21, TOP_Y, Math.sin(a) * LAYERS[2].r * 0.21,
+              Math.cos(a) * LAYERS[2].r * 0.985, TOP_Y, Math.sin(a) * LAYERS[2].r * 0.985);
+}
+const topGeo = new THREE.BufferGeometry();
+topGeo.setAttribute('position', new THREE.Float32BufferAttribute(topPos, 3));
+cake.add(new THREE.LineSegments(topGeo, matTop));
+
+// 朦胧实体感：极淡的琥珀圆柱
+LAYERS.forEach(L => {
+  const m = new THREE.Mesh(
+    new THREE.CylinderGeometry(L.r * 0.99, L.r * 0.99, L.h, 56, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe4c6, transparent: true, opacity: 0.007,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    })
+  );
+  m.position.y = L.y + L.h / 2;
+  cake.add(m);
+});
+
+// 顶面薄雾
+const topMist = new THREE.Mesh(
+  new THREE.CircleGeometry(LAYERS[2].r * 0.985, 48),
+  new THREE.MeshBasicMaterial({
+    map: GLOW, color: 0xffc98a, transparent: true, opacity: 0.16,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+);
+topMist.rotation.x = -Math.PI / 2;
+topMist.position.y = TOP_Y + 0.01;
+cake.add(topMist);
+
+// 糖霜光点
+let frostMat;
+(function frosting() {
+  const p = [];
+  LAYERS.forEach((L, li) => {
+    const n = li === 2 ? 240 : 170;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * L.r * 0.94;
+      p.push(Math.cos(a) * r, L.y + L.h + 0.006, Math.sin(a) * r);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  frostMat = new THREE.PointsMaterial({
+    map: DOT, size: 0.042, color: 0xffdca6, transparent: true, opacity: 0.82,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+  });
+  cake.add(new THREE.Points(g, frostMat));
+})();
+
+/* ================= 地面光晕 ================= */
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(10, 10),
+  new THREE.MeshBasicMaterial({
+    map: GLOW, transparent: true, opacity: 0.11,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = 0.004;
+scene.add(ground);
+
+const coolHalo = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 30),
+  new THREE.MeshBasicMaterial({
+    map: GLOW, color: 0x4a8fff, transparent: true, opacity: 0.045,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+);
+coolHalo.rotation.x = -Math.PI / 2;
+coolHalo.position.y = 0.002;
+scene.add(coolHalo);
+
+const floorRing = [];
+pushRing(floorRing, 3.02 * S, 0.006, 180);
+pushRing(floorRing, 3.20 * S, 0.006, 200);
+const fg = new THREE.BufferGeometry();
+fg.setAttribute('position', new THREE.Float32BufferAttribute(floorRing, 3));
+const floorMat = new THREE.LineBasicMaterial({
+  color: 0xffb877, transparent: true, opacity: 0.22,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+scene.add(new THREE.LineSegments(fg, floorMat));
+
+/* ================= 三支蜡烛 ================= */
+const candles = [];
+const candleMats = [];
+const CR = 0.84 * S;
+
+for (let i = 0; i < 3; i++) {
+  const a = -Math.PI / 2 + i * Math.PI * 2 / 3;
+  const x = Math.cos(a) * CR;
+  const z = Math.sin(a) * CR;
+
+  // 柱身
+  const bodyMat = new THREE.MeshBasicMaterial({
+    color: 0xffd8b0, transparent: true, opacity: 0.15,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  candleMats.push(bodyMat);
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.053, 0.060, 0.55, 14, 1, true),
+    bodyMat
+  );
+  body.position.set(x, TOP_Y + 0.275, z);
+  cake.add(body);
+
+  // 柱身轮廓
+  const lp = [];
+  for (const ang of [0, Math.PI * 0.66, Math.PI * 1.33]) {
+    lp.push(
+      x + Math.cos(ang) * 0.057, TOP_Y + 0.045, z + Math.sin(ang) * 0.057,
+      x + Math.cos(ang) * 0.051, TOP_Y + 0.55, z + Math.sin(ang) * 0.051
+    );
+  }
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  const clMat = new THREE.LineBasicMaterial({
+    color: 0xffd9a8, transparent: true, opacity: 0.22,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  candleMats.push(clMat);
+  cake.add(new THREE.LineSegments(lg, clMat));
+
+  // 火焰核心
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: FLAME, color: 0xffffff, transparent: true, opacity: 1.0,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  core.position.set(x, TOP_Y + 0.66, z);
+  core.scale.set(0.112, 0.40, 1);
+  cake.add(core);
+
+  // 火焰外晕
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: GLOW, color: 0xffae62, transparent: true, opacity: 0.32,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  halo.position.set(x, TOP_Y + 0.60, z);
+  halo.scale.set(0.48, 0.66, 1);
+  cake.add(halo);
+
+  // 白热内芯
+  const inner = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: FLAME, color: 0xfffaf0, transparent: true, opacity: 0.9,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  inner.position.set(x, TOP_Y + 0.60, z);
+  inner.scale.set(0.065, 0.15, 1);
+  cake.add(inner);
+
+  // 火星
+  const spark = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: GLOW, color: 0xffc46a, transparent: true, opacity: 0.4,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  spark.position.set(x, TOP_Y + 0.85, z);
+  spark.scale.set(0.07, 0.1, 1);
+  cake.add(spark);
+
+  // 顶面光斑
+  const spot = new THREE.Mesh(
+    new THREE.CircleGeometry(0.40, 32),
+    new THREE.MeshBasicMaterial({
+      map: GLOW, color: 0xffb066, transparent: true, opacity: 0.3,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  spot.rotation.x = -Math.PI / 2;
+  spot.position.set(x, TOP_Y + 0.008, z);
+  cake.add(spot);
+
+  candles.push({ x, z, core, halo, spark, spot, inner, ph: i * 2.1 + 0.7 });
+}
+
+
+/* ================= 逐层光丝：连续细线 + 沿线奔流的脉冲（同光之树主体的做法） ================= */
+const WAKE_SEGS = 300;
+const strandMats = [];
+
+/* 一条光丝：可绕圈（turns）从 y0 爬到 y1，脉冲沿线流动（同光之树的螺旋光丝） */
+function makeStrand(radius, y0, y1, turns, phase, speed, phase0, sharp, boost, amp) {
+  const pos = [];
+  const aU = [];
+  for (let i = 0; i <= WAKE_SEGS; i++) {
+    const u = i / WAKE_SEGS;
+    const a = u * Math.PI * 2 * turns + phase;
+    const y = y0 + (y1 - y0) * u;
+    const r = radius + Math.sin(a * 3 + phase * 2.1) * amp;
+    pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+    aU.push(u);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aU', new THREE.Float32BufferAttribute(aU, 1));
+
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(1.0, 0.92, 0.72) },
+      uTime: { value: 0 },
+      uSpeed: { value: speed },
+      uPhase: { value: phase0 },
+      uSharp: { value: sharp },
+      uBoost: { value: boost },
+      uBase: { value: 0.008 },
+    },
+    vertexShader: `
+      attribute float aU;
+      varying float vU;
+      void main() {
+        vU = aU;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uTime, uSpeed, uPhase, uSharp, uBoost, uBase;
+      varying float vU;
+      void main() {
+        float p = fract(vU - uTime * uSpeed + uPhase);
+        float head = exp(-pow((p - 0.5) * uSharp, 2.0));
+        float trail = exp(-pow((p - 0.56) * uSharp * 0.42, 2.0)) * 0.45;
+        float lum = uBase + (head + trail) * uBoost;
+        gl_FragColor = vec4(uColor * lum, 1.0);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  strandMats.push(m);
+  cake.add(new THREE.Line(g, m));
+}
+
+/* 每层侧面：一组缠绕的螺旋光丝，光点从下往上爬 */
+LAYERS.forEach((L, li) => {
+  const n = 1;
+  for (let k = 0; k < n; k++) {
+    const ph = (k / n) * Math.PI * 2;
+    const turns = 1.0 + Math.random() * 0.9;
+    makeStrand(
+      L.r * 1.004,
+      L.y + 0.02,
+      L.y + L.h - 0.01,
+      turns,
+      ph,
+      0.07 + Math.random() * 0.07,
+      Math.random() * 6.283,
+      16 + Math.random() * 8,
+      1.8 + Math.random() * 1.0,
+      0.004 + Math.random() * 0.006
+    );
+  }
+});
+
+/* 底座外圈：两条近乎水平的光丝，脉冲绕圈奔跑 */
+makeStrand(LAYERS[0].r * 1.045, 0.020, 0.030, 1, 0.0, 0.16, 0.0, 16, 1.85, 0.004);
+makeStrand(LAYERS[0].r * 1.135, 0.012, 0.018, 1, Math.PI * 0.7, -0.13, 0.0, 16, 1.55, 0.003);
+
+let snowMat = null;
+
+/* ===== 每层主体：高密度短光针（光之树那种短短的、歘歘歘的光线） ===== */
+const needleMats = [];
+
+function makeNeedles(L) {
+  const kR = L.r / 2.72;
+  const nA = Math.round(168 * kR);
+  const nY = L.h > 0.55 ? 13 : 11;
+  const pos = [], aA = [], aY = [], aR = [];
+
+  const nM = Math.round(nA * 0.46) + 14;
+  const nG = nY + 5;
+  const segU = 1 / nG;
+  for (let i = 0; i < nM; i++) {
+    const ph = (i / nM) * Math.PI * 2 + (Math.random() - 0.5) * 0.03;
+    const turns = 0.85 + Math.random() * 0.35;
+    const r0 = L.r * (1.002 + Math.random() * 0.010);
+    for (let j = 0; j < nG; j++) {
+      if (Math.random() < 0.10) continue;
+      const u0 = j * segU + Math.random() * segU * 0.10;
+      const u1 = u0 + segU * (0.40 + Math.random() * 0.26);
+      const a0 = ph + u0 * Math.PI * 2 * turns;
+      const a1 = ph + u1 * Math.PI * 2 * turns;
+      const rr = Math.random();
+      pos.push(Math.cos(a0) * r0, L.y + u0 * L.h, Math.sin(a0) * r0);
+      pos.push(Math.cos(a1) * r0, L.y + Math.min(u1, 0.995) * L.h, Math.sin(a1) * r0);
+      for (const uu of [u0, u1]) {
+        aA.push(ph / 6.2832); aY.push(uu); aR.push(rr);
+      }
+    }
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aA', new THREE.Float32BufferAttribute(aA, 1));
+  g.setAttribute('aY', new THREE.Float32BufferAttribute(aY, 1));
+  g.setAttribute('aR', new THREE.Float32BufferAttribute(aR, 1));
+
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(1.0, 0.90, 0.70) },
+      uTime: { value: 0 },
+      uBase: { value: 0.030 },
+      uSpark: { value: 0.15 },
+      uBoost: { value: 0.44 },
+    },
+    vertexShader: `
+      attribute float aA;
+      attribute float aY;
+      attribute float aR;
+      varying float vA;
+      varying float vY;
+      varying float vR;
+      void main() {
+        vA = aA; vY = aY; vR = aR;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uTime, uBase, uSpark, uBoost;
+      varying float vA;
+      varying float vY;
+      varying float vR;
+      void main() {
+        // 每根针独立微闪（歘歘歘）
+        float sp = 0.5 + 0.5 * sin(uTime * (1.6 + 3.4 * vR) + vR * 31.4 + vA * 12.6);
+        // 沿高度斜向扫过的亮波
+        float p = fract(vY - uTime * 0.11 + vA * 0.75);
+        float sweep = exp(-pow((p - 0.5) * 7.0, 2.0));
+        float edge = smoothstep(0.0, 0.16, vY) * smoothstep(1.0, 0.84, vY);
+        float lum = (uBase + sp * uSpark + sweep * uBoost) * (0.55 + 0.45 * edge);
+        gl_FragColor = vec4(uColor * lum, 1.0);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  needleMats.push(m);
+  cake.add(new THREE.LineSegments(g, m));
+}
+
+LAYERS.forEach(makeNeedles);
+
+/* ===== 每层顶面：短光段织面（与侧面同一视觉语言） ===== */
+const topNeedleMats = [];
+
+function makeTopNeedles(L, rIn) {
+  const rMax = L.r * 0.975;
+  const area = rMax * rMax - rIn * rIn;
+  const cnt = Math.round(area * 520);
+  const pos = [], aA = [], aR0 = [], aRnd = [];
+  for (let i = 0; i < cnt; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = Math.sqrt(rIn * rIn / (rMax * rMax) + Math.random() * (1 - rIn * rIn / (rMax * rMax))) * rMax;
+    const len = 0.032 + Math.random() * 0.082;
+    const y = L.y + L.h + 0.0035 + Math.random() * 0.007;
+    const rnd = Math.random();
+    let x1, z1, x2, z2;
+    if (rnd < 0.78) {
+      const r2 = Math.min(rMax, rr + len);
+      const a2 = a + (Math.random() - 0.5) * 0.05;
+      x1 = Math.cos(a) * rr; z1 = Math.sin(a) * rr;
+      x2 = Math.cos(a2) * r2; z2 = Math.sin(a2) * r2;
+      aA.push(a / 6.2832, a / 6.2832);
+      aR0.push(rr / rMax, r2 / rMax);
+    } else {
+      const da = len / Math.max(rr, 0.10);
+      x1 = Math.cos(a) * rr; z1 = Math.sin(a) * rr;
+      x2 = Math.cos(a + da) * rr; z2 = Math.sin(a + da) * rr;
+      aA.push(a / 6.2832, (a + da) / 6.2832);
+      aR0.push(rr / rMax, rr / rMax);
+    }
+    pos.push(x1, y, z1, x2, y, z2);
+    aRnd.push(rnd, rnd);
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aA', new THREE.Float32BufferAttribute(aA, 1));
+  g.setAttribute('aR0', new THREE.Float32BufferAttribute(aR0, 1));
+  g.setAttribute('aRnd', new THREE.Float32BufferAttribute(aRnd, 1));
+
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(1.0, 0.90, 0.72) },
+      uTime: { value: 0 },
+      uBase: { value: 0.018 },
+      uSpark: { value: 0.078 },
+      uBoost: { value: 0.24 },
+    },
+    vertexShader: `
+      attribute float aA;
+      attribute float aR0;
+      attribute float aRnd;
+      varying float vA;
+      varying float vR0;
+      varying float vRnd;
+      void main() {
+        vA = aA; vR0 = aR0; vRnd = aRnd;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uTime, uBase, uSpark, uBoost;
+      varying float vA;
+      varying float vR0;
+      varying float vRnd;
+      void main() {
+        float sp = 0.5 + 0.5 * sin(uTime * (1.4 + 3.0 * vRnd) + vRnd * 29.0 + vA * 10.0);
+        float p = fract(vR0 - uTime * 0.085 + vA * 0.60);
+        float sweep = exp(-pow((p - 0.5) * 6.5, 2.0));
+        float lum = (uBase + sp * uSpark + sweep * uBoost) * (0.55 + 0.45 * (1.0 - vR0));
+        gl_FragColor = vec4(uColor * lum, 1.0);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  topNeedleMats.push(m);
+  cake.add(new THREE.LineSegments(g, m));
+}
+
+makeTopNeedles(LAYERS[0], 2.02);
+makeTopNeedles(LAYERS[1], 1.38);
+makeTopNeedles(LAYERS[2], 0.10);
+
+function updateWake(t) {
+  for (const m of strandMats) m.uniforms.uTime.value = t;
+  for (const m of needleMats) m.uniforms.uTime.value = t;
+  for (const m of topNeedleMats) m.uniforms.uTime.value = t;
+  if (snowMat) snowMat.uniforms.uTime.value = t;
+}
+updateWake(0);
+
+/* ================= 环绕光尘 ================= */
+const DUST_N = 760;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(DUST_N * 3);
+const dustSpd = new Float32Array(DUST_N);
+function seedDust(i) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 1.0 + Math.pow(Math.random(), 0.6) * 2.6;
+  dustPos[i * 3] = Math.cos(a) * r;
+  dustPos[i * 3 + 1] = 0.05 + Math.random() * 3.4;
+  dustPos[i * 3 + 2] = Math.sin(a) * r;
+  dustSpd[i] = 0.02 + Math.random() * 0.07;
+}
+for (let i = 0; i < DUST_N; i++) seedDust(i);
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+  map: DOT, size: 0.034, color: 0xffe2bd, transparent: true, opacity: 0.34,
+  blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+}));
+scene.add(dust);
+
+/* ================= 漫天飞雪（复刻光之树 Snow 原算法） ================= */
+(function snow() {
+  const N = 3400;
+  const H = 8.0;
+  const g = new THREE.BufferGeometry();
+  const pp = new Float32Array(N * 3);
+  const sz = new Float32Array(N);
+  const sp = new Float32Array(N);
+  const ph = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const near = Math.random() < 0.62;
+    const r = near
+      ? 1.2 + Math.pow(Math.random(), 0.85) * 7.3
+      : 5.0 + Math.random() * 8.0;
+    pp[i * 3]     = Math.cos(a) * r;
+    pp[i * 3 + 1] = Math.random() * H;
+    pp[i * 3 + 2] = Math.sin(a) * r;
+    sz[i] = near
+      ? 0.052 + Math.pow(Math.random(), 1.4) * 0.115
+      : 0.022 + Math.pow(Math.random(), 1.3) * 0.048;
+    sp[i] = 0.22 + Math.random() * 0.58;
+    ph[i] = Math.random() * 6.2832;
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+  g.setAttribute('aSpeed', new THREE.BufferAttribute(sp, 1));
+  g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+
+  snowMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPixel: { value: renderer.getPixelRatio() },
+    },
+    vertexShader: `
+      attribute float aSize;
+      attribute float aSpeed;
+      attribute float aPhase;
+      uniform float uTime;
+      uniform float uPixel;
+      varying float vA;
+      varying float vSoft;
+      void main() {
+        vec3 p = position;
+        p.y = mod(position.y - mod(uTime * aSpeed, ${H}.0), ${H}.0);
+        p.x += sin(uTime * 0.55 + aPhase) * 0.42 + sin(uTime * 0.18 + aPhase * 2.3) * 0.26;
+        p.z += cos(uTime * 0.47 + aPhase * 1.7) * 0.34;
+
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+
+        float depth = max(-mv.z, 0.1);
+        gl_PointSize = min(aSize * 360.0 * uPixel / depth, 22.0 * uPixel);
+
+        float edge = smoothstep(0.0, 1.6, p.y) * smoothstep(${H}.0, ${H}.0 * 0.82, p.y);
+        float nearFade = smoothstep(0.8, 2.4, depth);
+        float farFade = 1.0 - smoothstep(9.0, 24.0, depth) * 0.5;
+        vA = edge * nearFade * farFade * 0.60;
+        vSoft = clamp(depth / 12.0, 0.0, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying float vA;
+      varying float vSoft;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        float core = smoothstep(0.5, 0.27, d);
+        float halo = smoothstep(0.5, 0.0, d);
+        float a = mix(halo * 0.62, core, 0.60 - vSoft * 0.22) * vA;
+        if (a < 0.012) discard;
+        gl_FragColor = vec4(vec3(0.96, 0.98, 1.0), a);
+      }
+    `,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  scene.add(new THREE.Points(g, snowMat));
+})();
+
+
+/* ================= 轨道控制 ================= */
+let az = 0.62, el = 0.26, dist = 9.8;
+let tAz = az, tEl = el, tDist = dist;
+const camTarget = new THREE.Vector3(0, 0.98, 0);
+let dragging = false, lx = 0, ly = 0;
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  dragging = true;
+  lx = e.clientX; ly = e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - lx, dy = e.clientY - ly;
+  lx = e.clientX; ly = e.clientY;
+  tAz -= dx * 0.0042;
+  tEl = Math.max(-0.06, Math.min(0.92, tEl - dy * 0.0032));
+});
+const endDrag = () => { dragging = false; };
+renderer.domElement.addEventListener('pointerup', endDrag);
+renderer.domElement.addEventListener('pointercancel', endDrag);
+renderer.domElement.addEventListener('wheel', e => {
+  e.preventDefault();
+  tDist = Math.max(4.4, Math.min(16, tDist + e.deltaY * 0.008));
+}, { passive: false });
+
+/* ================= 配色（9 套，自动轮播 7 色） ================= */
+const THEMES = {
+  red:    { c1: [0.80, 0.02, 0.08], c2: [1.00, 0.14, 0.16], c3: [1.00, 0.40, 0.36] },
+  orange: { c1: [1.00, 0.26, 0.01], c2: [1.00, 0.52, 0.08], c3: [1.00, 0.82, 0.44] },
+  gold:   { c1: [1.00, 0.42, 0.08], c2: [1.00, 0.84, 0.60], c3: [0.62, 0.84, 1.00] },
+  green:  { c1: [0.02, 0.58, 0.16], c2: [0.16, 0.92, 0.30], c3: [0.66, 1.00, 0.66] },
+  cyan:   { c1: [0.01, 0.52, 0.62], c2: [0.06, 0.86, 0.88], c3: [0.60, 1.00, 0.96] },
+  blue:   { c1: [0.02, 0.10, 0.80], c2: [0.10, 0.32, 0.95], c3: [0.64, 0.80, 1.00] },
+  purple: { c1: [0.30, 0.02, 0.72], c2: [0.48, 0.12, 0.95], c3: [0.82, 0.60, 1.00] },
+  ice:    { c1: [0.05, 0.18, 1.00], c2: [0.42, 0.70, 1.00], c3: [0.80, 0.90, 1.00] },
+  aurora: { c1: [0.02, 0.60, 0.42], c2: [0.34, 0.97, 0.74], c3: [0.40, 0.66, 1.00] },
+};
+const ORDER = ['red', 'orange', 'gold', 'green', 'cyan', 'blue', 'purple'];
+const ALL_ORDER = ORDER.concat(['ice', 'aurora']);
+const AUTO_INTERVAL = 5.5;
+
+const WHITE = new THREE.Color(1, 1, 1);
+const TC = {
+  c1: new THREE.Color(1.00, 0.42, 0.08),
+  c2: new THREE.Color(1.00, 0.84, 0.60),
+  c3: new THREE.Color(0.62, 0.84, 1.00),
+};
+const tmpC = new THREE.Color();
+
+let themeMode = 'auto';
+let currentName = 'gold';
+let autoIdx = 0;
+let autoNextAt = -1;
+let colorPlan = null;
+let planIdx = -1;
+
+function applyThemeTo(name) {
+  const T = THEMES[name] || THEMES.gold;
+  TC.c1.setRGB(T.c1[0], T.c1[1], T.c1[2]);
+  TC.c2.setRGB(T.c2[0], T.c2[1], T.c2[2]);
+  TC.c3.setRGB(T.c3[0], T.c3[1], T.c3[2]);
+  currentName = name;
+}
+
+function setThemeUI() {
+  document.querySelectorAll('#themeSeg .tb').forEach(b => {
+    b.classList.toggle('on', b.dataset.theme === themeMode);
+  });
+}
+
+/* 蛋糕主体（可切换：光织 / 上传照片） */
+let cakeMode = 'light';
+let photoGroup = null, photoMesh = null, photoHalo = null, photoGlow = null, photoRim = null;
+let photoH = 1.9, photoW = 2.9, photoThick = 0.2;
+let camFocusY = 0.98;
+let bloomBase = 2.55, bloomBaseT = 2.55, bloomThrT = 0.24;
+
+/* 一套配色同时铺到：体线 / 奶油边 / 顶面 / 托盘环 / 糖霜 / 光尘 / 顶雾 / 地面光 / 星点 / 蜡烛 */
+function paint(k) {
+  matBody.color.lerp(tmpC.copy(TC.c1).lerp(TC.c2, 0.24), k);
+  icingMat.color.lerp(tmpC.copy(TC.c2).lerp(TC.c1, 0.20), k);
+  matTop.color.lerp(tmpC.copy(TC.c2).lerp(WHITE, 0.16), k);
+  floorMat.color.lerp(TC.c2, k);
+  frostMat.color.lerp(tmpC.copy(TC.c2).lerp(WHITE, 0.28), k);
+  dust.material.color.lerp(tmpC.copy(TC.c2).lerp(WHITE, 0.40), k);
+  topMist.material.color.lerp(tmpC.copy(TC.c2).lerp(WHITE, 0.35), k);
+  ground.material.color.lerp(tmpC.copy(TC.c2).lerp(WHITE, 0.18), k);
+  coolHalo.material.color.lerp(TC.c3, k);
+  starMat.color.lerp(tmpC.copy(TC.c2).lerp(WHITE, 0.35), k);
+  for (const m of candleMats) m.color.lerp(tmpC.copy(TC.c2).lerp(WHITE, 0.78), k);
+  const wakeCol = tmpC.copy(TC.c2).lerp(WHITE, 0.16);
+  for (const m of strandMats) m.uniforms.uColor.value.lerp(wakeCol, k);
+  for (const m of needleMats) m.uniforms.uColor.value.lerp(wakeCol, k);
+  for (const m of topNeedleMats) m.uniforms.uColor.value.lerp(wakeCol, k);
+  if (photoHalo) photoHalo.material.color.lerp(tmpC.copy(TC.c2).lerp(WHITE, 0.12), k);
+  if (photoGlow) photoGlow.material.color.lerp(TC.c3, k);
+  if (photoRim) photoRim.material.color.lerp(tmpC.copy(TC.c1).lerp(WHITE, 0.10), k);
+}
+
+function updateTheme(dt, t) {
+  if (colorPlan) {
+    if (colorPlan.t0 === null) colorPlan.t0 = t;
+    const list = colorPlan.list || ORDER;
+    const step = colorPlan.duration / list.length;
+    const el2 = t - colorPlan.t0;
+    let i = Math.floor(el2 / step);
+    if (i < 0) i = 0;
+    if (i > list.length - 1) i = list.length - 1;
+    if (i !== planIdx) { planIdx = i; autoIdx = i; applyThemeTo(list[i]); }
+  } else if (themeMode === 'auto' && !beatActive) {
+    if (autoNextAt < 0) {
+      autoNextAt = t + AUTO_INTERVAL;
+    } else {
+      let guard = 0;
+      while (autoNextAt <= t && guard++ < 16) {
+        autoIdx = (autoIdx + 1) % ORDER.length;
+        applyThemeTo(ORDER[autoIdx]);
+        autoNextAt += AUTO_INTERVAL;
+      }
+    }
+  }
+  const k = 1 - Math.pow((colorPlan || beatActive) ? 0.0012 : 0.0035, dt);
+  paint(k);
+}
+
+
+/* ================= 照片蛋糕主体（上传白底产品图 → 自动抠白 / 取主体 / 立体薄盒） ================= */
+photoGroup = new THREE.Group();
+photoGroup.visible = false;
+scene.add(photoGroup);
+
+photoHalo = new THREE.Mesh(
+  new THREE.PlaneGeometry(9, 9),
+  new THREE.MeshBasicMaterial({
+    map: GLOW, color: 0xffc98a, transparent: true, opacity: 0.20,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+);
+photoHalo.rotation.x = -Math.PI / 2;
+photoHalo.position.y = 0.008;
+photoGroup.add(photoHalo);
+
+photoGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: GLOW, color: 0xffd8b0, transparent: true, opacity: 0.14,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+}));
+photoGlow.position.set(0, 1.3, -0.3);
+photoGlow.scale.set(4.6, 3.6, 1);
+photoGroup.add(photoGlow);
+
+const PHOTO_MAX_SIDE = 1300;
+
+/* 白底抠除（从四边泛洪吞掉背景与柔和投影）+ 取最大主体 + 自动裁框 */
+function cutoutCanvas(img) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  const sc = Math.min(1, PHOTO_MAX_SIDE / Math.max(iw, ih));
+  const w = Math.max(2, Math.round(iw * sc));
+  const h = Math.max(2, Math.round(ih * sc));
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0, w, h);
+  const id = cx.getImageData(0, 0, w, h);
+  const px = id.data;
+
+  const bg = new Uint8Array(w * h);
+  const isBgColor = (i) => {
+    const r = px[i], g = px[i + 1], b = px[i + 2];
+    const lum = (r + g + b) / 3;
+    return lum > 176 && (Math.max(r, g, b) - Math.min(r, g, b)) < 30;
+  };
+  const stack = [];
+  for (let x = 0; x < w; x++) { stack.push(x, x + (h - 1) * w); }
+  for (let y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
+  while (stack.length) {
+    const p = stack.pop();
+    if (bg[p] || !isBgColor(p * 4)) continue;
+    bg[p] = 1;
+    const x = p % w, y = (p - x) / w;
+    if (x > 0) stack.push(p - 1);
+    if (x < w - 1) stack.push(p + 1);
+    if (y > 0) stack.push(p - w);
+    if (y < h - 1) stack.push(p + w);
+  }
+
+  // 前景连通块：只保留主体（多图合影会自动取最大那一块）
+  const lab = new Int32Array(w * h);
+  const comps = [];
+  for (let s = 0; s < w * h; s++) {
+    if (bg[s] || lab[s]) continue;
+    const tag = comps.length + 1;
+    let cnt = 0, minx = w, maxx = 0, miny = h, maxy = 0;
+    let sr = 0, sg = 0, sb = 0;
+    const q = [s]; lab[s] = tag;
+    while (q.length) {
+      const p = q.pop(); cnt++;
+      const x = p % w, y = (p - x) / w;
+      if (x < minx) minx = x;
+      if (x > maxx) maxx = x;
+      if (y < miny) miny = y;
+      if (y > maxy) maxy = y;
+      const i = p * 4;
+      sr += px[i]; sg += px[i + 1]; sb += px[i + 2];
+      if (x > 0 && !bg[p - 1] && !lab[p - 1]) { lab[p - 1] = tag; q.push(p - 1); }
+      if (x < w - 1 && !bg[p + 1] && !lab[p + 1]) { lab[p + 1] = tag; q.push(p + 1); }
+      if (y > 0 && !bg[p - w] && !lab[p - w]) { lab[p - w] = tag; q.push(p - w); }
+      if (y < h - 1 && !bg[p + w] && !lab[p + w]) { lab[p + w] = tag; q.push(p + w); }
+    }
+    comps.push({ tag, cnt, minx, maxx, miny, maxy, avg: [sr / cnt, sg / cnt, sb / cnt] });
+  }
+  if (!comps.length) return null;
+  comps.sort((a, b) => b.cnt - a.cnt);
+  const keepSet = new Set(comps.filter(c => c.cnt >= comps[0].cnt * 0.10).map(c => c.tag));
+
+  let minx = w, maxx = 0, miny = h, maxy = 0;
+  for (const c of comps) {
+    if (!keepSet.has(c.tag)) continue;
+    if (c.minx < minx) minx = c.minx;
+    if (c.maxx > maxx) maxx = c.maxx;
+    if (c.miny < miny) miny = c.miny;
+    if (c.maxy > maxy) maxy = c.maxy;
+  }
+
+  for (let p = 0; p < w * h; p++) {
+    const i = p * 4;
+    const x = p % w, y = (p - x) / w;
+    if (bg[p] || !keepSet.has(lab[p])) { px[i + 3] = 0; continue; }
+    // 与主体相连的中性灰/投影：低饱和且偏暗，直接抹掉（红丝绒、奶油等彩色区域不受影响）
+    const rr = px[i], gg = px[i + 1], bb = px[i + 2];
+    const mx2 = Math.max(rr, gg, bb), mn2 = Math.min(rr, gg, bb);
+    if ((mx2 - mn2) < 16 && ((rr + gg + bb) / 3) < 232) { px[i + 3] = Math.round(px[i + 3] * 0.12); continue; }
+    // 产品最底部一条浅灰垫底（蛋糕纸/贴地投影）淡化
+    if ((mx2 - mn2) < 28 && ((rr + gg + bb) / 3) > 208 && y > maxy - (maxy - miny) * 0.14) {
+      px[i + 3] = Math.round(px[i + 3] * 0.05); continue;
+    }
+    let edge = (x === 0 || x === w - 1 || y === 0 || y === h - 1);
+    if (!edge && (bg[p - 1] || bg[p + 1] || bg[p - w] || bg[p + w])) edge = true;
+    if (edge) px[i + 3] = Math.round(px[i + 3] * 0.74);
+  }
+  cx.putImageData(id, 0, 0);
+
+  // 主色：取主体像素平均色（用于薄盒侧面，避免边缘白色高光溢出）
+  const mainComp = comps.find(c => keepSet.has(c.tag)) || comps[0];
+  const sideCol = new THREE.Color(
+    mainComp.avg[0] / 255, mainComp.avg[1] / 255, mainComp.avg[2] / 255
+  );
+
+  const padX = Math.round((maxx - minx + 1) * 0.02) + 2;
+  const padY = Math.round((maxy - miny + 1) * 0.02) + 2;
+  const bx = Math.max(0, minx - padX);
+  const by = Math.max(0, miny - padY);
+  const bw = Math.min(w - bx, (maxx - minx + 1) + padX * 2);
+  const bh = Math.min(h - by, (maxy - miny + 1) + padY * 2);
+
+  const out = document.createElement('canvas');
+  out.width = bw; out.height = bh;
+  out.getContext('2d').drawImage(cv, bx, by, bw, bh, 0, 0, bw, bh);
+  return { canvas: out, sideCol };
+}
+
+function clearPhotoMesh() {
+  if (!photoMesh) return;
+  photoGroup.remove(photoMesh);
+  const maps = new Set();
+  photoMesh.traverse(o => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) { if (m.map) maps.add(m.map); m.dispose(); }
+    if (o.geometry) o.geometry.dispose();
+  });
+  for (const t of maps) t.dispose();
+  photoMesh = null;
+  photoRim = null;
+}
+
+function buildPhotoMesh(res) {
+  const tex = new THREE.CanvasTexture(res.canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+
+  const aspect = res.canvas.width / res.canvas.height;
+  let h = 2.62, w = h * aspect;
+  const maxW = 3.60, maxH = 2.85;
+  if (w > maxW) { w = maxW; h = w / aspect; }
+  if (h > maxH) { h = maxH; w = h * aspect; }
+  photoW = w; photoH = h;
+
+  const group = new THREE.Group();
+  const baseY = h / 2 + 0.03;
+
+  // 1) 主题色轮廓光（最远、最外，随配色轮播变色）
+  photoRim = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthWrite: false, toneMapped: false,
+    color: new THREE.Color(1.0, 0.55, 0.25), blending: THREE.AdditiveBlending, opacity: 0.34,
+  }));
+  photoRim.scale.set(w * 1.05, h * 1.05, 1);
+  photoRim.position.set(0, baseY, -0.17);
+  photoRim.renderOrder = 1;
+  group.add(photoRim);
+
+  // 2) 暗色厚度层：外扩 3.5%，露出实体轮廓的一圈"厚度"
+  const ghost = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthWrite: false, toneMapped: false,
+    color: res.sideCol.clone().multiplyScalar(0.13), opacity: 0.95,
+  }));
+  ghost.scale.set(w * 1.022, h * 1.022, 1);
+  ghost.position.set(0, baseY, -0.09);
+  ghost.renderOrder = 2;
+  group.add(ghost);
+
+  // 3) 主体
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  sp.scale.set(w, h, 1);
+  sp.position.set(0, baseY, 0);
+  sp.renderOrder = 3;
+  group.add(sp);
+
+  photoGroup.add(group);
+
+  photoGlow.position.y = h * 0.52;
+  photoGlow.scale.set(w * 1.9, h * 1.75, 1);
+  photoHalo.scale.setScalar(Math.max(1, w / 2.9));
+  return group;
+}
+
+function updateCakeUI() {
+  const lbl = document.getElementById('cakeLabel');
+  if (lbl) lbl.textContent = cakeMode === 'photo' ? '照片' : '光织';
+  document.querySelectorAll('#cakeMenu button[data-cake]').forEach(b => {
+    const v = b.dataset.cake;
+    if (v === 'light' || v === 'photo') b.classList.toggle('on', v === cakeMode);
+    if (v === 'photo' || v === 'clear') b.classList.toggle('dim', !photoMesh);
+  });
+}
+
+function setCakeMode(mode) {
+  if (mode === 'photo' && !photoMesh) {
+    const inp = document.getElementById('cakeInput');
+    if (inp) inp.click();
+    return;
+  }
+  cakeMode = mode;
+  const usePhoto = mode === 'photo' && !!photoMesh;
+  cake.visible = !usePhoto;
+  if (photoGroup) photoGroup.visible = usePhoto;
+  camFocusY = usePhoto ? photoH * 0.52 : 0.98;
+  bloomBaseT = usePhoto ? 1.30 : 2.55;
+  bloomThrT = usePhoto ? 0.60 : 0.24;
+  updateCakeUI();
+}
+
+function loadPhotoCake(url, onDone) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try {
+      const res = cutoutCanvas(img);
+      if (res) {
+        clearPhotoMesh();
+        photoMesh = buildPhotoMesh(res);
+        setCakeMode('photo');
+      }
+    } catch (e) { console.warn('photo cake failed', e); }
+    if (onDone) onDone();
+  };
+  img.onerror = () => { if (onDone) onDone(); };
+  img.src = url;
+}
+
+/* ================= 流星（移植光之树：斜穿画面，每来一颗换一次配色）================= */
+const MET_N = 128;
+const metGeo = new THREE.BufferGeometry();
+const metPos = new Float32Array(MET_N * 3);
+const metT = new Float32Array(MET_N);
+for (let i = 0; i < MET_N; i++) metT[i] = i / (MET_N - 1);
+metGeo.setAttribute('position', new THREE.BufferAttribute(metPos, 3));
+metGeo.setAttribute('aT', new THREE.BufferAttribute(metT, 1));
+
+const metMatProto = new THREE.ShaderMaterial({
+  uniforms: {
+    uColor: { value: new THREE.Color(1, 1, 1) },
+    uOpacity: { value: 0 },
+    uPixel: { value: renderer.getPixelRatio() },
+  },
+  vertexShader: `
+    attribute float aT;
+    uniform float uPixel;
+    uniform float uOpacity;
+    varying float vA;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = mix(13.0, 4.2, pow(aT, 0.55)) * uPixel;
+      vA = pow(1.0 - aT, 1.2) * uOpacity;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor;
+    varying float vA;
+    void main() {
+      float d = length(gl_PointCoord - 0.5);
+      float a = smoothstep(0.5, 0.0, d);
+      a = pow(a, 1.5) * vA;
+      if (a < 0.01) discard;
+      gl_FragColor = vec4(uColor, a);
+    }
+  `,
+  transparent: true, depthWrite: false, depthTest: false,
+  blending: THREE.AdditiveBlending,
+});
+
+const meteorPool = [];
+for (let i = 0; i < 5; i++) {
+  const geo = metGeo.clone();
+  geo.attributes.aT = metGeo.attributes.aT;
+  const mesh = new THREE.Points(geo, metMatProto.clone());
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  meteorPool.push({
+    mesh, geo, active: false, p: 0, t0: 0, dur: 1, dist: 10, len: 4,
+    start: new THREE.Vector3(), dir: new THREE.Vector3(1, 0, 0),
+  });
+}
+let nextMeteorAt = 1.6;
+const MET_DEMO = new URLSearchParams(location.search).has('metdemo');
+let metDemoDone = false;
+// 赤橙黄绿青蓝紫
+const MET_HUES = [0.000, 0.058, 0.130, 0.330, 0.500, 0.600, 0.760];
+const MET_NAMES = ['red', 'orange', 'gold', 'green', 'cyan', 'blue', 'purple'];
+const MET_DEMO_IDX = (() => {
+  const v = new URLSearchParams(location.search).get('mh');
+  return v !== null && v !== '' ? parseInt(v, 10) : null;
+})();
+const mTmpV = new THREE.Vector3();
+const hueHolder = { h: 0, s: 0, l: 0 };
+
+function themeHue(name) {
+  const T = THEMES[name] || THEMES.gold;
+  tmpC.setRGB(T.c2[0], T.c2[1], T.c2[2]).getHSL(hueHolder);
+  return hueHolder.h;
+}
+
+function spawnMeteor(t, forceIdx) {
+  const m = meteorPool.find(x => !x.active);
+  if (!m) return;
+  camera.updateMatrixWorld(true);
+  const side = Math.random() < 0.5 ? -1 : 1;
+
+  const startCam = new THREE.Vector3(
+    side * (2.8 + Math.random() * 4.8),
+    2.8 + Math.random() * 2.4,
+    -14.5
+  );
+  const vel = 7.0 + Math.random() * 6.0;
+  const drop = 2.6 + Math.random() * 2.8;
+  const dirCam = new THREE.Vector3(-side * vel, -drop, 0).normalize();
+
+  m.start.copy(startCam).applyMatrix4(camera.matrixWorld);
+  m.dir.copy(dirCam).transformDirection(camera.matrixWorld);
+  m.dur = 0.85 + Math.random() * 0.55;
+  m.dist = Math.hypot(vel, drop) * m.dur * 1.2;
+  m.len = m.dist * (0.28 + Math.random() * 0.16);
+  m.color = m.color || new THREE.Color();
+
+  if (forceIdx != null && (forceIdx < 0 || forceIdx >= MET_HUES.length)) forceIdx = null;
+
+  if (recording || colorPlan || beatActive) {
+    // 录制 / 巡演 / 卡点：流星严格跟随当前配色，避免同屏两色
+    const hue = themeHue(currentName);
+    m.color.setHSL(hue, 0.95, 0.58);
+    m.hue = hue;
+  } else {
+    let idx = (forceIdx != null) ? forceIdx : (Math.random() * MET_HUES.length) | 0;
+    if (forceIdx == null && themeMode === 'auto' && MET_NAMES[idx] === currentName) {
+      idx = (idx + 1 + ((Math.random() * 6) | 0)) % MET_NAMES.length;
+    }
+    const hue = MET_HUES[idx];
+    m.color.setHSL(hue + Math.random() * 0.03, 0.95, 0.58);
+    m.hue = hue;
+    // 自动模式：光之蛋糕跟着流星换色（手动选定配色时保持不动）
+    if (themeMode === 'auto' && !recording && !colorPlan) {
+      applyThemeTo(MET_NAMES[idx]);
+      autoNextAt = t + AUTO_INTERVAL;
+      setThemeUI();
+    }
+  }
+  m.t0 = t;
+  m.p = 0;
+  m.active = true;
+  m.mesh.visible = true;
+}
+
+function updateMeteors(t, dt) {
+  if (MET_DEMO && !metDemoDone && t > 0.05) {
+    metDemoDone = true;
+    spawnMeteor(t, MET_DEMO_IDX);
+    const m = meteorPool.find(x => x.active);
+    if (m) { m.dur = 9.0; m.t0 = t - 0.35 * 9.0; }
+  }
+  if (t >= nextMeteorAt) {
+    spawnMeteor(t);
+    nextMeteorAt = t + 2.0 + Math.random() * 1.3;
+  }
+  for (const m of meteorPool) {
+    if (!m.active) continue;
+    m.p = (t - m.t0) / m.dur;
+    if (m.p >= 1.0) {
+      m.active = false;
+      m.mesh.visible = false;
+      continue;
+    }
+    const head = mTmpV.copy(m.start).addScaledVector(m.dir, m.dist * m.p);
+    const arr = m.geo.attributes.position.array;
+    for (let i = 0; i < MET_N; i++) {
+      const sh = (i / (MET_N - 1)) * m.len;
+      arr[i * 3]     = head.x - m.dir.x * sh;
+      arr[i * 3 + 1] = head.y - m.dir.y * sh;
+      arr[i * 3 + 2] = head.z - m.dir.z * sh;
+    }
+    m.geo.attributes.position.needsUpdate = true;
+    m.geo.computeBoundingSphere();
+
+    if (recording || colorPlan || beatActive) {
+      const hh = themeHue(currentName);
+      if (!Number.isFinite(m.hue)) m.hue = hh;
+      let dh = hh - m.hue;
+      if (dh > 0.5) dh -= 1; else if (dh < -0.5) dh += 1;
+      m.hue = (m.hue + dh * Math.min(1, dt * 10) + 1) % 1;
+      m.color.setHSL(m.hue, 0.95, 0.58);
+    }
+    const fade = Math.min(1, m.p * 5) * Math.min(1, (1 - m.p) * 3.2);
+    m.mesh.material.uniforms.uOpacity.value = fade * 0.95;
+    m.mesh.material.uniforms.uColor.value.copy(m.color).lerp(WHITE, 0.14);
+  }
+}
+
+/* ================= 运镜库（蛋糕尺度：高 2.4 / 半径 2.7）=================
+   key = [进度 0~1, 方位角 az(相对起点), 仰角 el, 距离 dist, 目标高度偏移 ty, FOV] */
+const CAMS = {
+  rotate: { label: '360° Rotation', dur: 8, orbit: 1 },
+  tour: { label: 'Cinematic Tour', dur: 14, keys: [
+    [0.00, 0.00, 0.10, 10.4,  0.00, 42],
+    [0.20, 0.85, 0.24,  8.2,  0.05, 42],
+    [0.52, 2.25, 0.30,  7.6,  0.00, 44],
+    [0.78, 3.60, 0.56,  9.6, -0.05, 45],
+    [1.00, 6.283, 0.13,  9.9, 0.00, 42],
+  ] },
+  rise: { label: 'Low Angle Rise', dur: 10, keys: [
+    [0.00, 0.00, -0.16,  5.4, -0.70, 50],
+    [0.45, 0.38,  0.02,  7.4, -0.25, 46],
+    [1.00, 0.80,  0.16,  9.9,  0.00, 41],
+  ] },
+  crane: { label: 'Crane Slide', dur: 12, keys: [
+    [0.00, -1.15, 0.10, 8.2,  0.00, 43],
+    [0.32, -0.30, 0.34, 7.6,  0.15, 43],
+    [0.65,  0.52, 0.18, 7.9, -0.08, 43],
+    [1.00,  1.35, 0.11, 8.9,  0.00, 42],
+  ] },
+  dive: { label: 'Skyfall Spiral', dur: 12, keys: [
+    [0.00, 0.00, 1.02, 14.5,  0.30, 47],
+    [0.40, 0.90, 0.68, 11.2,  0.10, 49],
+    [0.72, 1.95, 0.32,  8.6, -0.05, 52],
+    [1.00, 2.75, 0.09,  7.8,  0.00, 46],
+  ] },
+  top: { label: 'Top-Down Drop', dur: 10, keys: [
+    [0.00, 0.25, 1.28,  9.6,  0.95, 45],
+    [0.50, 0.60, 0.78,  8.8,  0.20, 45],
+    [1.00, 0.88, 0.21,  9.9, -0.05, 41],
+  ] },
+  push: { label: 'Slow Push In', dur: 10, keys: [
+    [0.00, 0.00, 0.14, 11.5, 0.00, 41],
+    [0.55, 0.30, 0.20,  8.8, 0.05, 39],
+    [1.00, 0.48, 0.30,  6.4, 0.12, 35],
+  ] },
+  climb: { label: 'Spiral Climb · Hold', dur: 16, keys: [
+    [0.00, 0.00, -0.20,  6.2, -0.55, 50],
+    [0.10, 0.70, -0.05,  6.6, -0.45, 49],
+    [0.22, 2.30,  0.12,  7.2, -0.28, 47],
+    [0.30, 3.20,  0.25,  7.6, -0.16, 46],
+    [0.38, 3.52,  0.30,  7.8, -0.12, 45],
+    [0.46, 3.60,  0.31,  7.85, -0.10, 45],
+    [0.56, 3.63,  0.31,  7.85, -0.10, 45],
+    [0.64, 4.45,  0.45,  8.2,  0.00, 45],
+    [0.76, 5.55,  0.68,  8.8,  0.20, 44],
+    [0.88, 6.10,  0.95,  9.5,  0.45, 43],
+    [0.96, 6.42,  1.12, 10.0,  0.55, 42],
+    [1.00, 6.50,  1.16, 10.1,  0.60, 42],
+  ] },
+  swing: { label: 'Quick Swing', dur: 8, keys: [
+    [0.00, -0.95, 0.10, 9.4, 0.00, 44],
+    [0.35,  0.50, 0.30, 8.8, 0.05, 44],
+    [0.70, -0.18, 0.44, 9.2, 0.00, 44],
+    [1.00,  0.90, 0.15, 9.8, 0.00, 43],
+  ] },
+  candle: { label: 'Candlelight Close-Up', dur: 11, keys: [
+    [0.00, 0.00, 0.30,  9.8,  0.10, 44],
+    [0.35, 0.22, 0.19,  8.0,  0.55, 43],
+    [0.62, 0.50, 0.14,  7.2,  0.85, 41],
+    [0.80, 0.66, 0.12,  7.0,  0.92, 40],
+    [1.00, 0.95, 0.18,  7.5,  0.80, 42],
+  ] },
+};
+
+function camAt(keys, p) {
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (p <= b[0]) {
+      const u = (p - a[0]) / (b[0] - a[0]);
+      const sm = u * u * (3 - 2 * u);
+      return {
+        az: a[1] + (b[1] - a[1]) * sm,
+        el: a[2] + (b[2] - a[2]) * sm,
+        dist: a[3] + (b[3] - a[3]) * sm,
+        ty: a[4] + (b[4] - a[4]) * sm,
+        fov: a[5] + (b[5] - a[5]) * sm,
+      };
+    }
+  }
+  const L = keys[keys.length - 1];
+  return { az: L[1], el: L[2], dist: L[3], ty: L[4], fov: L[5] };
+}
+
+function applyCamState(mode, p, az0, el0, dist0) {
+  if (mode === 'allcolors') {
+    az = az0 + p * Math.PI * 4;
+    el = el0; dist = dist0;
+    camTyT = 0; camFovT = 40;
+    return;
+  }
+  const cam = CAMS[mode] || CAMS.tour;
+  if (cam.orbit) {
+    az = az0 + p * Math.PI * 2 * cam.orbit;
+    el = el0; dist = dist0;
+    camTyT = 0; camFovT = 40;
+  } else {
+    const k = camAt(cam.keys, p);
+    az = az0 + k.az;
+    el = k.el; dist = k.dist;
+    camTyT = k.ty; camFovT = k.fov;
+  }
+}
+
+/* ================= 录制（优先 MP4） ================= */
+let recording = false, recMode = 'rotate', recElapsed = 0, recDuration = 8;
+let recStartAz = 0, recStartEl = 0.26, recStartDist = 9.8;
+let camTyT = 0, camFovT = 40, camY = 0;
+let camPreview = null;
+let mediaRecorder = null, chunks = [];
+let recExt = 'mp4';
+
+const REC_MP4 = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.4D401F', 'video/mp4'];
+const recHud = document.getElementById('recHud');
+const videoLabel = document.getElementById('videoLabel');
+const vidWrap = document.getElementById('vidWrap');
+const btnVideo = document.getElementById('btnVideo');
+
+function stamp() {
+  const d = new Date();
+  const p2 = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+}
+
+function makeRecorder(stream, withAudio) {
+  const TYPES = withAudio
+    ? ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
+    : REC_MP4;
+  let rec = null, mime = '';
+  for (const t of TYPES) {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported(t)) continue;
+    try {
+      rec = new MediaRecorder(stream, { mimeType: t, videoBitsPerSecond: 14000000, audioBitsPerSecond: 128000 });
+      mime = t;
+      break;
+    } catch (e) {}
+  }
+  if (!rec) { rec = new MediaRecorder(stream); mime = rec.mimeType || 'video/webm'; }
+  return { rec, mime };
+}
+
+function attachRecorder(rec, mime, fileName) {
+  mediaRecorder = rec;
+  chunks = [];
+  mediaRecorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(chunks, { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if (videoLabel) {
+      videoLabel.textContent = 'Saved ✓';
+      setTimeout(() => { if (!recording) videoLabel.textContent = 'Video'; }, 2600);
+    }
+  };
+  mediaRecorder.start();
+}
+
+function setRecUI(on) {
+  recHud.style.display = on ? 'block' : 'none';
+  if (videoLabel) videoLabel.textContent = on ? ('Rec ' + recExt.toUpperCase()) : 'Video';
+  document.querySelectorAll('.toolbar button').forEach(b => {
+    if (b.id === 'btnVideo') return;
+    b.disabled = on;
+  });
+  syncBeatBtn();
+}
+
+function startRecord(mode) {
+  if (recording) return;
+  recMode = mode;
+  recDuration = (CAMS[mode] && CAMS[mode].dur) || 12;
+  recElapsed = 0;
+  colorPlan = themeMode === 'auto'
+    ? { duration: recDuration, t0: null, list: mode === 'allcolors' ? ALL_ORDER : ORDER }
+    : null;
+  planIdx = -1;
+  recStartAz = az;
+  recStartEl = el;
+  recStartDist = dist;
+  recording = true;
+  dragging = false;
+  setRecUI(true);
+
+  const stream = renderer.domElement.captureStream(60);
+  const { rec, mime } = makeRecorder(stream, false);
+  recExt = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+  videoLabel.textContent = 'Rec ' + recExt.toUpperCase();
+  attachRecorder(rec, mime, `light-cake-${mode}-${stamp()}.${recExt}`);
+}
+
+function stopRecord() {
+  if (!recording) return;
+  recording = false;
+  colorPlan = null;
+  beatActive = false;
+  curSeg = -1;
+  beatFlash = 0;
+  bloom.intensity = bloomBase;
+  if (beatSrc) { try { beatSrc.stop(); } catch (e) {} beatSrc = null; }
+  planIdx = -1;
+  autoNextAt = -1;
+  try { mediaRecorder.stop(); } catch (e) {}
+  setRecUI(false);
+  camTyT = 0;
+  camFovT = 40;
+  tAz = az; tEl = 0.26; tDist = 9.8;
+}
+
+function applyRecordCam(dt) {
+  recElapsed += dt;
+  const p = Math.min(recElapsed / recDuration, 1);
+  applyCamState(recMode, p, recStartAz, recStartEl, recStartDist);
+  if (p >= 1) stopRecord();
+}
+
+/* ================= 音乐卡点（本机分析，不上传） ================= */
+let audioCtx = null, audioBuf = null;
+let beatTimes = [], beatPlan = [], curSeg = -1;
+let beatActive = false, beatWall0 = 0, beatSrc = null;
+let segAz0 = 0, segEl0 = 0, segDist0 = 0;
+let beatFlash = 0;
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function detectBeats(buf) {
+  const sr = buf.sampleRate;
+  const ch = buf.getChannelData(0);
+  const hop = Math.max(1, Math.floor(sr * 0.02));
+  const n = Math.floor(ch.length / hop);
+  const env = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let e = 0;
+    const off = i * hop;
+    for (let j = 0; j < hop; j += 4) { const v = ch[off + j]; e += v * v; }
+    env[i] = Math.sqrt(e / Math.ceil(hop / 4));
+  }
+  const sm = new Float32Array(n);
+  for (let i = 0; i < n; i++) sm[i] = env[i] * 0.72 + (i ? env[i - 1] * 0.28 : 0);
+  const flux = new Float32Array(n);
+  let fmax = 0;
+  for (let i = 1; i < n; i++) {
+    flux[i] = Math.max(0, sm[i] - sm[i - 1]);
+    if (flux[i] > fmax) fmax = flux[i];
+  }
+  const W = 11;
+  const out = [];
+  for (let i = 2; i < n - 2; i++) {
+    let sum = 0, cnt = 0;
+    for (let k = -W; k <= W; k++) {
+      const j = i + k;
+      if (j >= 0 && j < n) { sum += flux[j]; cnt++; }
+    }
+    const thr = Math.max((sum / cnt) * 2.0, fmax * 0.16);
+    if (flux[i] > thr && flux[i] >= flux[i - 1] && flux[i] >= flux[i + 1]) {
+      const tt = (i * hop) / sr;
+      if (!out.length || tt - out[out.length - 1] >= 0.24) out.push(tt);
+    }
+  }
+  return out;
+}
+
+const SEG_SHORT = [
+  { cam: 'push',   p0: 0.50, p1: 0.96 },
+  { cam: 'swing',  p0: 0.08, p1: 0.66 },
+  { cam: 'dive',   p0: 0.58, p1: 1.00 },
+  { cam: 'tour',   p0: 0.72, p1: 0.98 },
+  { cam: 'top',    p0: 0.42, p1: 0.92 },
+  { cam: 'candle', p0: 0.55, p1: 0.95 },
+];
+const SEG_MID = [
+  { cam: 'crane',  p0: 0.05, p1: 0.85 },
+  { cam: 'tour',   p0: 0.10, p1: 0.62 },
+  { cam: 'rise',   p0: 0.20, p1: 0.98 },
+  { cam: 'dive',   p0: 0.10, p1: 0.92 },
+  { cam: 'climb',  p0: 0.00, p1: 0.40 },
+  { cam: 'candle', p0: 0.10, p1: 0.80 },
+  { cam: 'swing',  p0: 0.00, p1: 1.00 },
+];
+const SEG_LONG = [
+  { cam: 'climb',  p0: 0.0, p1: 1.0 },
+  { cam: 'tour',   p0: 0.0, p1: 1.0 },
+  { cam: 'rise',   p0: 0.0, p1: 1.0 },
+  { cam: 'dive',   p0: 0.0, p1: 1.0 },
+  { cam: 'candle', p0: 0.0, p1: 1.0 },
+  { cam: 'crane',  p0: 0.0, p1: 1.0 },
+  { cam: 'push',   p0: 0.0, p1: 1.0 },
+];
+
+function buildBeatPlan(beats, dur) {
+  let merged = [];
+  for (const t of beats) {
+    if (t <= 0.5 || t >= dur - 0.15) continue;
+    if (!merged.length || t - merged[merged.length - 1] >= 0.55) merged.push(t);
+  }
+  const maxSeg = Math.max(4, Math.min(28, Math.round(dur / 2.0)));
+  if (merged.length > maxSeg) {
+    const step = merged.length / maxSeg;
+    const sel = [];
+    for (let i = 0; i < maxSeg; i++) sel.push(merged[Math.floor(i * step)]);
+    merged = sel;
+  }
+  const marks = [0].concat(merged, [dur]);
+  const plan = [];
+  for (let i = 0; i < marks.length - 1; i++) {
+    const t0 = marks[i], t1 = marks[i + 1];
+    if (t1 - t0 < 0.35) continue;
+    const d = t1 - t0;
+    const s = d < 2.0 ? SEG_SHORT[i % SEG_SHORT.length]
+            : d < 4.5 ? SEG_MID[i % SEG_MID.length]
+            : SEG_LONG[i % SEG_LONG.length];
+    plan.push({ t0, t1, cam: s.cam, p0: s.p0, p1: s.p1 });
+  }
+  return plan;
+}
+
+function beatNow() { return (performance.now() - beatWall0) / 1000; }
+
+function updateBeatCam(dt) {
+  if (!beatActive || !audioBuf || !beatPlan.length) return;
+  const now = beatNow();
+  let idx = beatPlan.length - 1;
+  for (let i = 0; i < beatPlan.length; i++) {
+    if (now >= beatPlan[i].t0 && now < beatPlan[i].t1) { idx = i; break; }
+  }
+  if (idx !== curSeg) {
+    curSeg = idx;
+    segAz0 = az + ((idx % 2) ? -0.24 : 0.24);
+    segEl0 = el;
+    segDist0 = dist;
+    beatFlash = 1.0;
+    applyThemeTo(ORDER[idx % ORDER.length]);
+    autoNextAt = 1e9;
+  }
+  const s = beatPlan[idx];
+  const u = Math.max(0, Math.min(1, (now - s.t0) / (s.t1 - s.t0)));
+  const p = s.p0 + (s.p1 - s.p0) * u;
+  applyCamState(s.cam, p, segAz0, segEl0, segDist0);
+  if (now >= audioBuf.duration + 0.2) {
+    if (recording) stopRecord();
+    else { beatActive = false; curSeg = -1; }
+  }
+}
+
+function syncBeatBtn() {
+  const b = document.getElementById('btnBeat');
+  if (!b) return;
+  const ready = !!audioBuf;
+  b.disabled = recording || !ready;
+}
+
+function loadMusicFile(file) {
+  ensureAudioCtx();
+  const fr = new FileReader();
+  fr.onload = () => audioCtx.decodeAudioData(fr.result).then(buf => {
+    audioBuf = buf;
+    beatTimes = detectBeats(buf);
+    beatPlan = buildBeatPlan(beatTimes, buf.duration);
+    const lab = document.getElementById('musicLabel');
+    if (lab) lab.textContent = 'Music · ' + beatPlan.length + ' 镜';
+    const btn = document.getElementById('btnMusic');
+    if (btn) btn.title = file.name + '｜' + buf.duration.toFixed(1) + 's｜' + beatTimes.length + ' 个卡点';
+    syncBeatBtn();
+  }).catch(() => {
+    alert('这段音频解码失败，换 mp3 / m4a / wav 试试');
+  });
+  fr.readAsArrayBuffer(file);
+}
+
+function startBeatRecord() {
+  if (recording) return;
+  if (!audioBuf) {
+    const lab = document.getElementById('musicLabel');
+    if (lab) { lab.textContent = '先上传音乐'; setTimeout(() => { lab.textContent = 'Music'; }, 1800); }
+    return;
+  }
+  ensureAudioCtx();
+  beatPlan = buildBeatPlan(beatTimes, audioBuf.duration);
+  recMode = 'beat';
+  recDuration = audioBuf.duration;
+  recElapsed = 0;
+  colorPlan = null;
+  curSeg = -1;
+  recording = true;
+  dragging = false;
+  camTyT = 0;
+  camFovT = 40;
+  beatWall0 = performance.now();
+  beatActive = true;
+  setRecUI(true);
+  videoLabel.textContent = 'Rec ' + recExt.toUpperCase();
+
+  const vStream = renderer.domElement.captureStream(60);
+  let stream = vStream;
+  try {
+    const dest = audioCtx.createMediaStreamDestination();
+    const src = audioCtx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(dest);
+    src.connect(audioCtx.destination);
+    src.start(audioCtx.currentTime + 0.28);
+    beatSrc = src;
+    stream = new MediaStream([vStream.getVideoTracks()[0], dest.stream.getAudioTracks()[0]]);
+  } catch (e) { stream = vStream; }
+
+  const { rec, mime } = makeRecorder(stream, stream !== vStream);
+  recExt = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+  videoLabel.textContent = 'Rec ' + recExt.toUpperCase();
+  attachRecorder(rec, mime, `light-cake-beatsync-${stamp()}.${recExt}`);
+}
+
+/* ================= 按钮 ================= */
+document.querySelectorAll('#themeSeg .tb').forEach(b => {
+  b.addEventListener('click', () => {
+    const v = b.dataset.theme;
+    if (v === 'auto') {
+      themeMode = 'auto';
+      autoIdx = Math.max(0, ORDER.indexOf(currentName));
+      autoNextAt = -1;
+      applyThemeTo(ORDER[autoIdx]);
+    } else {
+      themeMode = v;
+      applyThemeTo(v);
+    }
+    setThemeUI();
+  });
+});
+
+btnVideo.addEventListener('click', e => {
+  e.stopPropagation();
+  if (recording) { stopRecord(); return; }
+  vidWrap.classList.toggle('open');
+});
+document.addEventListener('click', e => {
+  if (!vidWrap.contains(e.target)) vidWrap.classList.remove('open');
+  const cw = document.getElementById('cakeWrap');
+  if (cw && !cw.contains(e.target)) cw.classList.remove('open');
+});
+document.querySelectorAll('#vidMenu button').forEach(b => {
+  b.addEventListener('click', () => {
+    vidWrap.classList.remove('open');
+    if (b.dataset.rec === 'beat') startBeatRecord();
+    else startRecord(b.dataset.rec);
+  });
+});
+
+document.getElementById('btnBeat').addEventListener('click', e => {
+  e.stopPropagation();
+  if (recording) return;
+  startBeatRecord();
+});
+
+const btnMusic = document.getElementById('btnMusic');
+const audioInput = document.getElementById('audioInput');
+btnMusic.addEventListener('click', e => {
+  e.stopPropagation();
+  if (recording) return;
+  audioInput.click();
+});
+audioInput.addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (f) loadMusicFile(f);
+  e.target.value = '';
+});
+
+const btnShot = document.getElementById('btnShot');
+let shotPending = false;
+btnShot.addEventListener('click', () => { shotPending = true; });
+
+document.getElementById('btnFs').addEventListener('click', () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen();
+  }
+});
+document.getElementById('btnHide').addEventListener('click', () => {
+  document.body.classList.add('ui-hidden');
+});
+document.getElementById('btnRestore').addEventListener('click', () => {
+  document.body.classList.remove('ui-hidden');
+});
+
+applyThemeTo('gold');
+paint(1);
+setThemeUI();
+
+/* 蛋糕主体切换（光织 / 上传照片） */
+const cakeWrap = document.getElementById('cakeWrap');
+const cakeInput = document.getElementById('cakeInput');
+document.getElementById('btnCake').addEventListener('click', e => {
+  e.stopPropagation();
+  if (recording) return;
+  cakeWrap.classList.toggle('open');
+});
+document.querySelectorAll('#cakeMenu button').forEach(b => {
+  b.addEventListener('click', () => {
+    const v = b.dataset.cake;
+    cakeWrap.classList.remove('open');
+    if (v === 'upload') { cakeInput.click(); return; }
+    if (v === 'clear') { clearPhotoMesh(); setCakeMode('light'); return; }
+    setCakeMode(v);
+  });
+});
+function pickCakeFile(f) {
+  if (!f || !/^image\//.test(f.type)) return;
+  const url = URL.createObjectURL(f);
+  loadPhotoCake(url, () => setTimeout(() => URL.revokeObjectURL(url), 1000));
+}
+cakeInput.addEventListener('change', e => {
+  pickCakeFile(e.target.files && e.target.files[0]);
+  e.target.value = '';
+});
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault();
+  pickCakeFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+});
+updateCakeUI();
+autoNextAt = -1;
+
+/* URL 直达：?theme=ice / ?cam=climb / ?camp=0.3 / ?recplan=12 */
+const qs = new URLSearchParams(location.search);
+const qTheme = qs.get('theme');
+if (qTheme && THEMES[qTheme]) {
+  themeMode = qTheme;
+  applyThemeTo(qTheme);
+  paint(1);
+  setThemeUI();
+}
+const qRecPlan = parseFloat(qs.get('recplan'));
+/* ?cake=photo 用示例图直接进照片蛋糕；?cakephoto=<相对路径/URL> 指定任意图 */
+const qCakePhoto = qs.get('cakephoto');
+if (qCakePhoto) loadPhotoCake(qCakePhoto);
+else if (qs.get('cake') === 'photo') loadPhotoCake('photos/cake-redvelvet.jpg');
+if (qRecPlan > 0) {
+  colorPlan = { duration: qRecPlan, t0: null, list: qs.has('all') ? ALL_ORDER : ORDER };
+}
+const qCam = qs.get('cam');
+if (qCam && CAMS[qCam]) {
+  const fp = parseFloat(qs.get('camp'));
+  const fixed = (fp >= 0 && fp <= 1) ? fp : null;
+  camPreview = { mode: qCam, t: fixed != null ? fixed * CAMS[qCam].dur : 0, fixed, az0: az, el0: el, dist0: dist };
+}
+/* ?beatdemo：用本地合成的 60BPM 节拍自测卡点（不出声） */
+if (qs.has('beatdemo')) {
+  ensureAudioCtx();
+  const sr = 22050, secs = 12;
+  audioBuf = audioCtx.createBuffer(1, sr * secs, sr);
+  const d = audioBuf.getChannelData(0);
+  for (let k = 0; k < secs; k++) {
+    const st = Math.floor(k * sr);
+    for (let j = 0; j < 1400 && st + j < d.length; j++) {
+      d[st + j] += Math.sin(j * 0.09) * Math.exp(-j / 180) * (k % 4 === 0 ? 1 : 0.6);
+    }
+  }
+  beatTimes = detectBeats(audioBuf);
+  beatPlan = buildBeatPlan(beatTimes, audioBuf.duration);
+  document.title = 'BEAT:' + beatTimes.length + '|SEG:' + beatPlan.length + '|' + beatPlan.map(p2 => p2.cam).join(',');
+  beatWall0 = performance.now();
+  beatActive = true;
+  curSeg = -1;
+}
+
+/* ================= 主循环 ================= */
+const clock = new THREE.Clock();
+let lastT = 0;
+
+function frame() {
+  const t = clock.getElapsedTime();
+  const dt = Math.max(0, Math.min(t - lastT, 0.1));
+  lastT = t;
+
+  if (beatActive && beatPlan.length) {
+    updateBeatCam(dt);
+  } else if (recording) {
+    applyRecordCam(dt);
+  } else if (camPreview) {
+    const D = CAMS[camPreview.mode].dur;
+    if (camPreview.fixed == null) {
+      camPreview.t += dt;
+      if (camPreview.t >= D) camPreview.t -= D;
+    }
+    applyCamState(camPreview.mode, camPreview.t / D, camPreview.az0, camPreview.el0, camPreview.dist0);
+  } else {
+    if (!dragging) tAz += 0.0021;
+    az += (tAz - az) * 0.075;
+    el += (tEl - el) * 0.075;
+    dist += (tDist - dist) * 0.06;
+  }
+
+  updateTheme(dt, t);
+  updateMeteors(t, dt);
+
+  camY += (camTyT - camY) * 0.12;
+  camTarget.y += (camFocusY - camTarget.y) * 0.06;
+  camera.position.set(
+    Math.cos(az) * Math.cos(el) * dist,
+    camTarget.y + camY + Math.sin(el) * dist,
+    Math.sin(az) * Math.cos(el) * dist
+  );
+  camera.lookAt(camTarget);
+  if (Math.abs(camFovT - camera.fov) > 0.01) {
+    camera.fov += (camFovT - camera.fov) * 0.12;
+    camera.updateProjectionMatrix();
+  }
+
+  // 火焰跳动
+  for (const c of candles) {
+    const n =
+      Math.sin(t * 11.3 + c.ph) * 0.52 +
+      Math.sin(t * 21.7 + c.ph * 1.7) * 0.28 +
+      Math.sin(t * 37.1 + c.ph * 2.3) * 0.16 +
+      Math.sin(t * 5.2 + c.ph * 3.1) * 0.22;
+    const f = 0.82 + n * 0.24;
+
+    c.core.scale.set(0.112 * (0.96 + n * 0.10), 0.40 * (1 + n * 0.34), 1);
+    c.core.position.x = c.x + Math.sin(t * 9.1 + c.ph) * 0.014;
+    c.core.position.z = c.z + Math.cos(t * 7.7 + c.ph * 1.3) * 0.012;
+    c.core.position.y = TOP_Y + 0.66 + Math.sin(t * 12.3 + c.ph) * 0.010;
+    c.core.material.opacity = 0.9 + n * 0.06;
+
+    c.halo.scale.set(0.48 * f, 0.66 * f, 1);
+    c.halo.position.y = TOP_Y + 0.60 + Math.sin(t * 6.1 + c.ph) * 0.006;
+    c.halo.material.opacity = 0.20 + n * 0.12;
+
+    c.spark.position.x = c.x + Math.sin(t * 13.7 + c.ph * 2.2) * 0.05;
+    c.spark.position.z = c.z + Math.cos(t * 11.1 + c.ph * 1.4) * 0.05;
+    c.spark.position.y = TOP_Y + 0.85 + Math.sin(t * 8.4 + c.ph) * 0.05;
+    c.spark.material.opacity = 0.18 + Math.abs(n) * 0.45;
+    c.spark.scale.setScalar(0.06 + Math.abs(n) * 0.05);
+
+    c.spot.material.opacity = 0.30 + n * 0.12;
+
+    c.inner.scale.set(0.065 * (1 + n * 0.14), 0.15 * (1 + n * 0.32), 1);
+    c.inner.position.y = TOP_Y + 0.60 + Math.sin(t * 15.1 + c.ph) * 0.006;
+    c.inner.material.opacity = 0.82 + n * 0.12;
+  }
+
+  // 顶面雾随烛光呼吸
+  topMist.material.opacity = 0.14 + Math.sin(t * 3.4) * 0.03;
+
+  // 光尘缓缓上浮
+  for (let i = 0; i < DUST_N; i++) {
+    dustPos[i * 3 + 1] += dustSpd[i] * dt;
+    if (dustPos[i * 3 + 1] > 3.5) seedDust(i);
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+
+  updateWake(t);
+
+  beatFlash *= Math.pow(0.03, dt);
+  bloomBase += (bloomBaseT - bloomBase) * 0.08;
+  if (bloom.luminanceMaterial) {
+    bloom.luminanceMaterial.threshold += (bloomThrT - bloom.luminanceMaterial.threshold) * 0.08;
+  }
+  bloom.intensity = bloomBase * (1 + beatFlash * 0.55);
+
+  composer.render();
+
+  if (shotPending) {
+    shotPending = false;
+    try {
+      const a = document.createElement('a');
+      a.download = `light-cake-${stamp()}.png`;
+      a.href = renderer.domElement.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) { console.warn('snapshot failed', e); }
+  }
+
+  requestAnimationFrame(frame);
+}
+frame();
+
+addEventListener('resize', () => {
+  const pr = renderer.getPixelRatio();
+  if (snowMat) snowMat.uniforms.uPixel.value = pr;
+  for (const m of meteorPool) m.mesh.material.uniforms.uPixel.value = pr;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
