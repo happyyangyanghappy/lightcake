@@ -148,6 +148,7 @@
       <div class="menu" id="cakeMenu">
         <button data-cake="light"><span class="mdot" style="background:linear-gradient(90deg,#ff8a3c,#ffe2bd);box-shadow:0 0 10px #ffb15e"></span>光织蛋糕 · Light</button>
         <button data-cake="photo"><span class="mdot" style="background:#ff5c7a;box-shadow:0 0 10px #ff5c7a"></span>照片蛋糕 · Photo</button>
+        <button data-cake="model"><span class="mdot" style="background:linear-gradient(90deg,#ff4d6d,#ffe0c8);box-shadow:0 0 10px #ff4d6d"></span>3D 蛋糕 · Model</button>
         <button data-cake="upload"><span class="mdot" style="background:#58d1ff;box-shadow:0 0 10px #58d1ff"></span>上传蛋糕图… · Upload</button>
         <button data-cake="clear"><span class="mdot" style="background:#9aa4b5;box-shadow:0 0 10px #9aa4b5"></span>清除照片 · Clear</button>
       </div>
@@ -241,6 +242,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { EffectComposer, RenderPass, EffectPass, BloomEffect } from 'postprocessing';
+import { GLTFLoader } from './loaders/GLTFLoader.js';
 
 /* ================= 基础 ================= */
 const renderer = new THREE.WebGLRenderer({
@@ -1330,10 +1332,10 @@ function buildPhotoMesh(res) {
 
 function updateCakeUI() {
   const lbl = document.getElementById('cakeLabel');
-  if (lbl) lbl.textContent = cakeMode === 'photo' ? '照片' : '光织';
+  if (lbl) lbl.textContent = cakeMode === 'photo' ? '照片' : cakeMode === 'model' ? '3D' : '光织';
   document.querySelectorAll('#cakeMenu button[data-cake]').forEach(b => {
     const v = b.dataset.cake;
-    if (v === 'light' || v === 'photo') b.classList.toggle('on', v === cakeMode);
+    if (v === 'light' || v === 'photo' || v === 'model') b.classList.toggle('on', v === cakeMode);
     if (v === 'photo' || v === 'clear') b.classList.toggle('dim', !photoMesh);
   });
 }
@@ -1344,13 +1346,22 @@ function setCakeMode(mode) {
     if (inp) inp.click();
     return;
   }
+  if (mode === 'model' && !modelRoot) { loadModelCake(MODEL_URL); return; }
   cakeMode = mode;
   const usePhoto = mode === 'photo' && !!photoMesh;
-  cake.visible = !usePhoto;
+  const useModel = mode === 'model' && !!modelRoot;
+  cake.visible = !(usePhoto || useModel);
   if (photoGroup) photoGroup.visible = usePhoto;
-  camFocusY = usePhoto ? photoH * 0.52 : 0.98;
-  bloomBaseT = usePhoto ? 1.30 : 2.55;
-  bloomThrT = usePhoto ? 0.60 : 0.24;
+  if (modelGroup) modelGroup.visible = useModel;
+  if (useModel) {
+    camFocusY = modelH * 0.52;
+    bloomBaseT = 1.45;
+    bloomThrT = 0.55;
+  } else {
+    camFocusY = usePhoto ? photoH * 0.52 : 0.98;
+    bloomBaseT = usePhoto ? 1.30 : 2.55;
+    bloomThrT = usePhoto ? 0.60 : 0.24;
+  }
   updateCakeUI();
 }
 
@@ -1370,6 +1381,136 @@ function loadPhotoCake(url, onDone) {
   };
   img.onerror = () => { if (onDone) onDone(); };
   img.src = url;
+}
+
+/* ================= 3D 模型蛋糕（GLB 主体） ================= */
+const MODEL_URL = 'models/strawberry-cake.glb';
+let modelGroup = null, modelRoot = null, modelLights = null, modelShadow = null;
+let modelH = 2.2, modelLoading = false, modelYaw = 0;
+
+function buildModelStage() {
+  const g = new THREE.Group();
+  g.visible = false;
+  scene.add(g);
+
+  // 地面光晕，与光织蛋糕同一语言
+  const halo = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 12),
+    new THREE.MeshBasicMaterial({
+      map: GLOW, color: 0xffc07a, transparent: true, opacity: 0.17,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = 0.006;
+  g.add(halo);
+
+  // 接触阴影：让模型真正落在地面上
+  const shadowTex = radialTex(256, [
+    [0.00, 'rgba(0,0,0,0.62)'],
+    [0.42, 'rgba(0,0,0,0.30)'],
+    [0.72, 'rgba(0,0,0,0.10)'],
+    [1.00, 'rgba(0,0,0,0)'],
+  ]);
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      map: shadowTex, transparent: true, opacity: 0.85, depthWrite: false,
+    })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.0035;
+  shadow.renderOrder = -1;
+  g.add(shadow);
+  modelShadow = shadow;
+
+  // 灯光：环境 + 主光 + 冷调补光 + 背后暖光
+  const amb = new THREE.AmbientLight(0xb6cae6, 1.35);
+  g.add(amb);
+
+  const hemi = new THREE.HemisphereLight(0xc6d8ff, 0x3a2418, 0.85);
+  g.add(hemi);
+
+  const key = new THREE.DirectionalLight(0xffe7cd, 2.7);
+  key.position.set(4.4, 7.0, 5.2);
+  g.add(key);
+  g.add(key.target);
+
+  const fill = new THREE.DirectionalLight(0x93b4ff, 1.55);
+  fill.position.set(-6.0, 3.0, -4.6);
+  g.add(fill);
+  g.add(fill.target);
+
+  const rim = new THREE.PointLight(0xffa652, 18, 16, 2);
+  rim.position.set(0, 3.2, -1.4);
+  g.add(rim);
+
+  modelLights = { amb, hemi, key, fill, rim };
+  return g;
+}
+
+function fitModel(root) {
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const ctr = box.getCenter(new THREE.Vector3());
+
+  // 水平直径不超过 4.3、高度不超过 2.3，取更严格的一个
+  const s = Math.min(
+    4.3 / Math.max(size.x, size.z, 1e-4),
+    2.3 / Math.max(size.y, 1e-4)
+  );
+
+  root.scale.setScalar(s);
+  root.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
+  modelH = size.y * s;
+
+  if (modelShadow) {
+    const w = Math.max(size.x, size.z) * s * 1.18;
+    modelShadow.scale.set(w, w, 1);
+  }
+}
+
+function loadModelCake(url, onDone) {
+  if (modelRoot) { setCakeMode('model'); if (onDone) onDone(); return; }
+  if (modelLoading) return;
+  modelLoading = true;
+  if (!modelGroup) modelGroup = buildModelStage();
+
+  const label = document.getElementById('cakeLabel');
+  if (label) label.textContent = '加载中';
+
+  new GLTFLoader().load(url, gltf => {
+    modelLoading = false;
+    const root = gltf.scene;
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m) continue;
+        if ('metalness' in m) m.metalness = 0;
+        if ('roughness' in m) m.roughness = Math.min(m.roughness ?? 0.9, 0.62);
+        if (m.map) m.map.anisotropy = Math.min(8, maxAniso);
+      }
+    });
+
+    fitModel(root);
+
+    const wrapper = new THREE.Group();
+    wrapper.rotation.y = modelYaw;
+    wrapper.add(root);
+    modelGroup.add(wrapper);
+    modelRoot = wrapper;
+
+    setCakeMode('model');
+    if (onDone) onDone();
+  }, undefined, err => {
+    modelLoading = false;
+    console.warn('3D cake failed', err);
+    if (label) label.textContent = '加载失败';
+    if (onDone) onDone();
+  });
 }
 
 /* ================= 流星（移植光之树：斜穿画面，每来一颗换一次配色）================= */
@@ -2089,6 +2230,7 @@ const qRecPlan = parseFloat(qs.get('recplan'));
 const qCakePhoto = qs.get('cakephoto');
 if (qCakePhoto) loadPhotoCake(qCakePhoto);
 else if (qs.get('cake') === 'photo') loadPhotoCake('photos/cake-redvelvet.jpg');
+else if (qs.get('cake') === 'model') loadModelCake(MODEL_URL);
 if (qRecPlan > 0) {
   colorPlan = { duration: qRecPlan, t0: null, list: qs.has('all') ? ALL_ORDER : ORDER };
 }
@@ -2195,6 +2337,13 @@ function frame() {
 
   // 顶面雾随烛光呼吸
   topMist.material.opacity = 0.14 + Math.sin(t * 3.4) * 0.03;
+
+  // 3D 蛋糕的烛光呼吸
+  if (modelLights && modelGroup.visible) {
+    const flick = 1 + Math.sin(t * 8.4) * 0.14 + Math.sin(t * 3.1) * 0.08;
+    modelLights.rim.intensity = 18 * flick;
+    modelLights.key.intensity = 2.7 + Math.sin(t * 4.6) * 0.16;
+  }
 
   // 光尘缓缓上浮
   for (let i = 0; i < DUST_N; i++) {
