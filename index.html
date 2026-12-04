@@ -2228,9 +2228,10 @@ if (qTheme && THEMES[qTheme]) {
 const qRecPlan = parseFloat(qs.get('recplan'));
 /* ?cake=photo 用示例图直接进照片蛋糕；?cakephoto=<相对路径/URL> 指定任意图 */
 const qCakePhoto = qs.get('cakephoto');
+const qModel = qs.get('model');
 if (qCakePhoto) loadPhotoCake(qCakePhoto);
 else if (qs.get('cake') === 'photo') loadPhotoCake('photos/cake-redvelvet.jpg');
-else if (qs.get('cake') === 'model') loadModelCake(MODEL_URL);
+else if (qs.get('cake') === 'model' || qModel) loadModelCake(qModel || MODEL_URL);
 if (qRecPlan > 0) {
   colorPlan = { duration: qRecPlan, t0: null, list: qs.has('all') ? ALL_ORDER : ORDER };
 }

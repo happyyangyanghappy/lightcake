@@ -73,7 +73,7 @@ http://localhost:8766/?cakephoto=photos/cake-redvelvet.jpg
 http://localhost:8766/?cake=model
 ```
 
-想换成自己的模型，把任意 `.glb` / `.gltf` 丢进 `models/`，改 `index.html` 里的 `MODEL_URL` 就行。加载器用的是 Three.js r160 官方 `GLTFLoader`，放在 `loaders/` 与 `utils/` 中，常规几何与 PBR 贴图可直接用。
+想换成自己的模型，把任意 `.glb` / `.gltf` 丢进 `models/`，改 `index.html` 里的 `MODEL_URL` 就行；也可以用 `?model=<路径>` 参数临时切换，不用改代码。加载器用的是 Three.js r160 官方 `GLTFLoader`，放在 `loaders/` 与 `utils/` 中，常规几何、PBR 贴图、KHR 量化与 WebP 贴图都可直接用。
 
 ## URL 参数
 
@@ -82,6 +82,7 @@ http://localhost:8766/?cake=model
 | `?theme=gold` | 直接指定配色（`red` / `orange` / `gold` / `green` / `cyan` / `blue` / `purple` / `ice` / `aurora`） |
 | `?cake=photo` | 启动即进入照片蛋糕，用内置红丝绒示例图 |
 | `?cake=model` | 启动即加载 `models/` 里的 3D 模型蛋糕 |
+| `?model=<路径或URL>` | 临时指定任意 GLB/GLTF 模型，按模型模式启动，不用改代码 |
 | `?cakephoto=<路径或URL>` | 启动即加载指定图片做照片蛋糕 |
 | `?cam=rotate&camp=0.3` | 把某个运镜定格在指定进度（0~1），方便取单帧构图 |
 | `?recplan=20&all=1` | 录制时按配色计划轮播 20 秒，`all` 为全 9 色 |
@@ -125,7 +126,7 @@ light-cake/
 - 视频录制依赖 `canvas.captureStream` + `MediaRecorder`，**建议用最新版 Chrome / Edge**。Safari 对 MP4 编码支持不完整，可能落到 webm。
 - 站点必须是 `http://` 或 `https://`，`file://` 下模块加载失败。
 - 照片蛋糕的抠白对白底、背景干净的图效果最好；复杂背景会抠不干净。
-- 3D 蛋糕模型约 17 MB（258k 顶点 + 贴图），首次加载需要几秒，之后走浏览器缓存；换成自己的模型时注意体积，建议先做减面与贴图压缩。
+- 3D 蛋糕模型已用 `gltf-transform` 做过减面（258k → 5.7 万顶点）、几何 int16 量化和贴图压缩（1024px WebP），约 1.9 MB，首次加载基本无感；换成自己的模型时注意体积，建议先做同样处理。
 - 音乐只在本机解码分析，不上传任何服务器；浏览器不给播放时仍能卡点录制，但录出的音轨取决于浏览器策略。
 - 移动端能看能动，但录制与上传体验以桌面浏览器为准。
 
