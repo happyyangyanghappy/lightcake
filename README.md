@@ -4,6 +4,7 @@
 
 ![光织蛋糕](docs/preview-01.png)
 ![照片蛋糕](docs/preview-02.png)
+![3D 模型蛋糕](docs/preview-04.png)
 ![青绿极光](docs/preview-03.png)
 
 ## 特性
