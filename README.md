@@ -6,6 +6,8 @@
 ![照片蛋糕](docs/preview-02.png)
 ![3D 模型蛋糕](docs/preview-04.png)
 ![青绿极光](docs/preview-03.png)
+![蛋糕菜单（中文）](docs/preview-05.png)
+![运镜菜单（中文）](docs/preview-06.png)
 
 ## 特性
 
