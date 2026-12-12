@@ -99,6 +99,7 @@ light-cake/
 ├── models/             # 3D 蛋糕模型（strawberry-cake.glb）
 ├── loaders/            # GLTFLoader（Three.js r160）
 ├── utils/              # GLTFLoader 依赖的 BufferGeometryUtils
+├── fonts/              # 可选：霞鹜文楷 LXGW WenKai（自行下载放入）
 ├── photos/             # 照片蛋糕示例图
 ├── docs/               # README 用截图
 ├── start.command       # macOS 一键启动
@@ -126,6 +127,7 @@ light-cake/
 - 视频录制依赖 `canvas.captureStream` + `MediaRecorder`，**建议用最新版 Chrome / Edge**。Safari 对 MP4 编码支持不完整，可能落到 webm。
 - 站点必须是 `http://` 或 `https://`，`file://` 下模块加载失败。
 - 照片蛋糕的抠白对白底、背景干净的图效果最好；复杂背景会抠不干净。
+- 界面字体使用霞鹜文楷（LXGW WenKai），仓库不附带字体文件（两个 woff2 约 14 MB）。想启用就从 [lxgw/LxgwWenKai](https://github.com/lxgw/LxgwWenKai) 下载 `LXGWWenKai-Regular.woff2`、`LXGWWenKai-Bold.woff2` 放进 `fonts/`；不放也能正常显示，会回退到苹方等系统字体。
 - 3D 蛋糕模型已用 `gltf-transform` 做过减面（258k → 5.7 万顶点）、几何 int16 量化和贴图压缩（1024px WebP），约 1.9 MB，首次加载基本无感；换成自己的模型时注意体积，建议先做同样处理。
 - 音乐只在本机解码分析，不上传任何服务器；浏览器不给播放时仍能卡点录制，但录出的音轨取决于浏览器策略。
 - 移动端能看能动，但录制与上传体验以桌面浏览器为准。
